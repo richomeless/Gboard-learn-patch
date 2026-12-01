@@ -195,46 +195,61 @@ final class StripView {
     }
 
     /**
-     * The background colour of Gboard's suggestion row, read from what the keyboard has drawn
-     * there (top and bottom edge of the row, where there is no text). Returns {@code fallback}
-     * when it cannot be read.
+     * The background colour of Gboard's suggestion row, read from what the keyboard window draws
+     * there (the window root, not only the input view, because the theme colour is often drawn
+     * by a parent). Samples the empty edges of the row, accepts translucent theme colours and
+     * flattens them to an opaque colour. Returns {@code fallback} when it cannot be read.
      */
-    private static int sampleStripColor(FrameLayout host, int top, int height, int fallback) {
+    private static int sampleStripColor(FrameLayout host, int stripTop, int height, int fallback) {
         try {
-            int width = host.getWidth();
+            View root = host.getRootView();
+            int width = root == null ? 0 : root.getWidth();
             if (width <= 0 || height <= 0) {
                 return fallback;
             }
+            int[] hostInWindow = new int[2];
+            host.getLocationInWindow(hostInWindow);
+            int top = hostInWindow[1] + stripTop;
             Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
             try {
                 Canvas canvas = new Canvas(bitmap);
                 canvas.translate(0, -top);
-                host.draw(canvas);
-                int edge = dp(host.getContext(), 3);
-                int[] xs = {width * 3 / 10, width / 2, width * 7 / 10};
-                int[] ys = {edge, height - edge - 1};
-                int best = fallback;
-                int bestCount = 0;
+                root.draw(canvas);
+                Context context = host.getContext();
+                int edge = dp(context, 3);
+                int side = dp(context, 6);
+                int mid = height / 2;
+                int[] xs = {side, width * 3 / 10, width / 2, width * 7 / 10, width - side - 1};
+                int[] ys = {edge, mid, height - edge - 1};
+                int base = isDarkSystem(context) ? 0 : 255;
                 int[] samples = new int[xs.length * ys.length];
                 int n = 0;
                 for (int y : ys) {
                     for (int x : xs) {
-                        samples[n++] = bitmap.getPixel(x, y);
+                        int pixel = bitmap.getPixel(Math.max(0, Math.min(width - 1, x)), y);
+                        int alpha = Color.alpha(pixel);
+                        if (alpha < 16) {
+                            continue;
+                        }
+                        float a = alpha / 255f;
+                        int r = Math.round(Color.red(pixel) * a + base * (1f - a));
+                        int g = Math.round(Color.green(pixel) * a + base * (1f - a));
+                        int b = Math.round(Color.blue(pixel) * a + base * (1f - a));
+                        samples[n++] = Color.rgb(r, g, b);
                     }
                 }
-                for (int a = 0; a < n; a++) {
-                    if (Color.alpha(samples[a]) < 250) {
-                        continue;
-                    }
+                int best = fallback;
+                int bestCount = 0;
+                for (int i = 0; i < n; i++) {
                     int count = 0;
-                    for (int b = 0; b < n; b++) {
-                        if (samples[b] == samples[a]) {
+                    for (int j = 0; j < n; j++) {
+                        if (samples[j] == samples[i]) {
                             count++;
                         }
                     }
                     if (count > bestCount) {
                         bestCount = count;
-                        best = samples[a];
+                        best = samples[i];
                     }
                 }
                 return best;
