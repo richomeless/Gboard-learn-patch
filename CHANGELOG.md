@@ -1,3 +1,9 @@
+## [1.1.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.0...v1.1.1) (2026-12-01)
+
+### 🐛 Bug Fixes
+
+* open Learned words screen with an explicit intent ([0993d11](https://github.com/richomeless/Gboard-learn-patch/commit/0993d117c37ed5aabd4d476f591edc85bb84a3f7))
+
 ## [1.1.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.0.0...v1.1.0) (2026-12-01)
 
 ### ✨ New Features
