@@ -10,7 +10,7 @@ import app.morphe.patcher.patch.patch
 
 private const val RUNTIME_CLASS = "Lapp/template/extension/learnwords/LearnWordsRuntime"
 
-private val COMPATIBILITY_GBOARD = Compatibility(
+internal val COMPATIBILITY_GBOARD = Compatibility(
     name = "Gboard",
     packageName = "com.google.android.inputmethod.latin",
     apkFileType = ApkFileType.APK,
@@ -52,7 +52,7 @@ private object OnWindowHiddenFingerprint : Fingerprint(
 )
 
 /** Merges the extension (Java code) into the app. Not selectable on its own (no name). */
-private val learnWordsExtensionPatch = bytecodePatch {
+internal val learnWordsExtensionPatch = bytecodePatch {
     extendWith("extensions/extension.mpe")
 }
 

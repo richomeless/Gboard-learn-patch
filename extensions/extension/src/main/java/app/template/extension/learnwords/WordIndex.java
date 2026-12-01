@@ -69,6 +69,53 @@ final class WordIndex {
         return entry;
     }
 
+    /**
+     * Merges one imported word: keeps the higher count and the newer time, so importing the same
+     * backup twice changes nothing. Returns a copy of the entry when it was added or changed.
+     */
+    Entry merge(String key, String display, int count, long last, List<String> evicted) {
+        Entry entry = map.get(key);
+        if (entry == null) {
+            entry = new Entry(key, display, count, last);
+            map.put(key, entry);
+        } else {
+            boolean changed = false;
+            if (count > entry.count) {
+                entry.count = count;
+                changed = true;
+            }
+            if (last > entry.last) {
+                entry.last = last;
+                changed = true;
+            }
+            if (!changed) {
+                return null;
+            }
+        }
+        if (map.size() > maxWords) {
+            evict(entry, evicted);
+        }
+        return entry.copy();
+    }
+
+    /** Copies of all entries, most used first. */
+    List<Entry> snapshot() {
+        List<Entry> all = new ArrayList<>(map.size());
+        for (Entry e : map.values()) {
+            all.add(e.copy());
+        }
+        Collections.sort(all, new Comparator<Entry>() {
+            @Override
+            public int compare(Entry a, Entry b) {
+                if (a.count != b.count) {
+                    return a.count > b.count ? -1 : 1;
+                }
+                return a.last > b.last ? -1 : (a.last == b.last ? 0 : 1);
+            }
+        });
+        return all;
+    }
+
     private void evict(Entry keep, List<String> evicted) {
         List<Entry> all = new ArrayList<>(map.values());
         Collections.sort(all, new Comparator<Entry>() {

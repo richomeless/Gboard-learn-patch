@@ -98,6 +98,29 @@ public final class LearnWordsRuntime {
         }
     }
 
+    // ---- Backup bridge, used by the "Learned words" settings screen (background thread). ----
+
+    /** Loads the saved words if needed and waits for them. False when storage is not ready. */
+    public static boolean prepareForBackup(Context context) {
+        Context app = context.getApplicationContext();
+        STORE.open(app != null ? app : context);
+        return STORE.awaitReady(8000);
+    }
+
+    public static int learnedWordCount() {
+        return STORE.size();
+    }
+
+    /** All learned words as a JSON backup. */
+    public static String exportLearnedWords() throws org.json.JSONException {
+        return WordBackup.toJson(STORE.snapshot());
+    }
+
+    /** Merges a JSON backup into the learned words. Returns how many words were added or changed. */
+    public static int importLearnedWords(String json) throws org.json.JSONException {
+        return STORE.merge(WordBackup.fromJson(json));
+    }
+
     private static void refresh() {
         InputMethodService ime = service.get();
         if (ime == null || !fieldAllowed) {

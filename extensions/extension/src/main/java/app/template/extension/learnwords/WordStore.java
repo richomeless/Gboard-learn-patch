@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Learned words: kept in memory for instant lookups while typing, written behind to a private
@@ -95,6 +96,85 @@ final class WordStore {
                 // A failed write only loses one count.
             }
         });
+    }
+
+    /** Waits (on a background thread only) until the saved words are loaded. */
+    boolean awaitReady(long timeoutMs) {
+        long end = System.currentTimeMillis() + timeoutMs;
+        while (!ready && System.currentTimeMillis() < end) {
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return ready;
+    }
+
+    int size() {
+        synchronized (lock) {
+            return index.size();
+        }
+    }
+
+    /** Copies of every learned word, most used first. */
+    List<WordIndex.Entry> snapshot() {
+        synchronized (lock) {
+            return index.snapshot();
+        }
+    }
+
+    /**
+     * Merges imported words into memory and the database. Returns how many words were added or
+     * changed, or -1 when the store is not ready. Blocks until written: call off the main thread.
+     */
+    int merge(List<WordIndex.Entry> incoming) {
+        if (!ready) {
+            return -1;
+        }
+        final List<WordIndex.Entry> changed = new ArrayList<>();
+        final List<String> evicted = new ArrayList<>();
+        final SQLiteDatabase target;
+        synchronized (lock) {
+            for (WordIndex.Entry entry : incoming) {
+                WordIndex.Entry copy =
+                        index.merge(entry.key, entry.display, entry.count, entry.last, evicted);
+                if (copy != null) {
+                    changed.add(copy);
+                }
+            }
+            target = db;
+        }
+        if (target == null || changed.isEmpty()) {
+            return changed.size();
+        }
+        Future<?> write = io.submit(() -> {
+            target.beginTransaction();
+            try {
+                for (WordIndex.Entry row : changed) {
+                    ContentValues values = new ContentValues();
+                    values.put("k", row.key);
+                    values.put("disp", row.display);
+                    values.put("cnt", row.count);
+                    values.put("ts", row.last);
+                    target.insertWithOnConflict("words", null, values,
+                            SQLiteDatabase.CONFLICT_REPLACE);
+                }
+                for (String key : evicted) {
+                    target.delete("words", "k = ?", new String[] {key});
+                }
+                target.setTransactionSuccessful();
+            } finally {
+                target.endTransaction();
+            }
+        });
+        try {
+            write.get();
+        } catch (Throwable ignored) {
+            // The words are already in memory; a failed write only loses them after a restart.
+        }
+        return changed.size();
     }
 
     /** Display forms of the best matches for what is typed so far. */
