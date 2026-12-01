@@ -1,3 +1,9 @@
+## [1.1.3](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.2...v1.1.3) (2026-12-01)
+
+### 🐛 Bug Fixes
+
+* row ([65562fc](https://github.com/richomeless/Gboard-learn-patch/commit/65562fcb4c2b0d8c4f40481b8aaeebd413e65983))
+
 ## [1.1.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.1...v1.1.2) (2026-12-01)
 
 ### 🐛 Bug Fixes
