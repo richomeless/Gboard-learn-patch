@@ -1,3 +1,9 @@
+## [1.1.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.1...v1.1.2) (2026-12-01)
+
+### 🐛 Bug Fixes
+
+* suggestion strip now matches Gboard's own suggestion row ([25f2d02](https://github.com/richomeless/Gboard-learn-patch/commit/25f2d02bf6de6d8f1ac58e53c10a8c1645cb97bc))
+
 ## [1.1.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.0...v1.1.1) (2026-12-01)
 
 ### 🐛 Bug Fixes
