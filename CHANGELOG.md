@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.0.0...v1.1.0) (2026-12-01)
+
+### ✨ New Features
+
+* add Learned words backup patch ([c5b3d40](https://github.com/richomeless/Gboard-learn-patch/commit/c5b3d4022a53ae7b53596f8ee32c0f0bf0529cca))
+
 ## 1.0.0 (2026-12-01)
 
 ### ✨ New Features
