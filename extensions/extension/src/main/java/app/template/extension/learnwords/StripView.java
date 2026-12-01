@@ -1,15 +1,16 @@
 package app.template.extension.learnwords;
 
 import android.content.Context;
-import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -30,6 +31,9 @@ final class StripView {
     private static final String INPUT_VIEW_SUFFIX = ".inputview.InputView";
     private static final int STRIP_HEIGHT_DP = 44;
     private static final int TOP_OFFSET_DP = 2;
+    // Gboard's own mic (left) and toolbar/grid (right) buttons live at the two ends of the
+    // suggestion row: the bar stays between them so they remain visible and usable.
+    private static final int SIDE_INSET_DP = 56;
 
     interface OnPick {
         void pick(String word);
@@ -87,11 +91,17 @@ final class StripView {
             return false;
         }
 
-        boolean dark = (context.getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        int surface = dark ? 0xFF2A2B2E : 0xFFF1F3F4;
-        int text = dark ? Color.WHITE : 0xFF202124;
-        int divider = dark ? 0x40FFFFFF : 0x33000000;
+        int stripTop = Math.max(0, keyboardTop - hostLocation[1] + dp(context, TOP_OFFSET_DP));
+        int stripHeight = dp(context, STRIP_HEIGHT_DP);
+
+        // Take the colours from Gboard's own row, so the bar looks like part of the keyboard theme.
+        int surface = sampleStripColor(host, stripTop, stripHeight, 0);
+        if (Color.alpha(surface) == 0) {
+            surface = isDarkSystem(context) ? 0xFF2A2B2E : 0xFFF1F3F4;
+        }
+        boolean lightSurface = luminance(surface) > 0.5f;
+        int text = lightSurface ? 0xFF202124 : Color.WHITE;
+        int divider = lightSurface ? 0x33000000 : 0x40FFFFFF;
 
         LinearLayout root = new LinearLayout(context);
         root.setTag(TAG);
@@ -99,11 +109,10 @@ final class StripView {
         root.setGravity(Gravity.CENTER_VERTICAL);
         root.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         root.setClickable(true);
+        // Above the keyboard's own views, but flat: no shadow, no rounded corners.
         root.setElevation(dp(context, 24));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(surface);
-        background.setCornerRadius(dp(context, 12));
-        root.setBackground(background);
+        root.setOutlineProvider(null);
+        root.setBackgroundColor(surface);
 
         for (int i = 0; i < words.size(); i++) {
             if (i > 0) {
@@ -130,9 +139,11 @@ final class StripView {
         }
 
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(context, STRIP_HEIGHT_DP));
+                ViewGroup.LayoutParams.MATCH_PARENT, stripHeight);
         params.gravity = Gravity.TOP;
-        params.topMargin = Math.max(0, keyboardTop - hostLocation[1] + dp(context, TOP_OFFSET_DP));
+        params.topMargin = stripTop;
+        params.leftMargin = dp(context, SIDE_INSET_DP);
+        params.rightMargin = dp(context, SIDE_INSET_DP);
         host.addView(root, params);
         root.bringToFront();
 
@@ -181,6 +192,69 @@ final class StripView {
             }
         }
         return best;
+    }
+
+    /**
+     * The background colour of Gboard's suggestion row, read from what the keyboard has drawn
+     * there (top and bottom edge of the row, where there is no text). Returns {@code fallback}
+     * when it cannot be read.
+     */
+    private static int sampleStripColor(FrameLayout host, int top, int height, int fallback) {
+        try {
+            int width = host.getWidth();
+            if (width <= 0 || height <= 0) {
+                return fallback;
+            }
+            Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            try {
+                Canvas canvas = new Canvas(bitmap);
+                canvas.translate(0, -top);
+                host.draw(canvas);
+                int edge = dp(host.getContext(), 3);
+                int[] xs = {width * 3 / 10, width / 2, width * 7 / 10};
+                int[] ys = {edge, height - edge - 1};
+                int best = fallback;
+                int bestCount = 0;
+                int[] samples = new int[xs.length * ys.length];
+                int n = 0;
+                for (int y : ys) {
+                    for (int x : xs) {
+                        samples[n++] = bitmap.getPixel(x, y);
+                    }
+                }
+                for (int a = 0; a < n; a++) {
+                    if (Color.alpha(samples[a]) < 250) {
+                        continue;
+                    }
+                    int count = 0;
+                    for (int b = 0; b < n; b++) {
+                        if (samples[b] == samples[a]) {
+                            count++;
+                        }
+                    }
+                    if (count > bestCount) {
+                        bestCount = count;
+                        best = samples[a];
+                    }
+                }
+                return best;
+            } finally {
+                bitmap.recycle();
+            }
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    private static float luminance(int color) {
+        return (0.299f * Color.red(color) + 0.587f * Color.green(color)
+                + 0.114f * Color.blue(color)) / 255f;
+    }
+
+    private static boolean isDarkSystem(Context context) {
+        return (context.getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
     private static int dp(Context context, int value) {
