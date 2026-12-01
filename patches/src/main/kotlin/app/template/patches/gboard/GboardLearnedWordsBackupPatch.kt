@@ -5,7 +5,6 @@ import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 private const val ACTIVITY_CLASS = "app.template.extension.learnwords.LearnedWordsBackupActivity"
-private const val OPEN_ACTION = "app.template.learnwords.OPEN_BACKUP"
 private const val ENTRY_KEY = "learned_words_backup_entry"
 private const val ENTRY_TITLE = "Learned words"
 
@@ -29,8 +28,9 @@ private val SETTINGS_XML_PATHS = listOf("res/xml/settings.xml", "res/xml/setting
  * back. It is a separate patch so people who do not want it can leave it unselected in Morphe.
  *
  * Only resources are edited (a manifest activity and one settings entry), so nothing here depends
- * on Gboard's obfuscated code. The entry opens the activity by action name, not by package name,
- * so it keeps working when a package-rename patch changes the app id.
+ * on Gboard's obfuscated code. The entry opens the activity with an explicit intent (target package
+ * and class), exactly like the \"Patches\" entry does: Gboard's settings page does not resolve a
+ * plain action-only intent and shows \"No application found to handle the action\".
  */
 @Suppress("unused")
 val learnedWordsBackupPatch = resourcePatch(
@@ -44,12 +44,17 @@ val learnedWordsBackupPatch = resourcePatch(
     dependsOn(learnTypedWordsPatch)
 
     finalize {
-        document("AndroidManifest.xml").use(::addBackupActivity)
+        var packageName = ""
+        document("AndroidManifest.xml").use {
+            packageName = it.documentElement.getAttribute("package")
+            addBackupActivity(it)
+        }
+        check(packageName.isNotBlank()) { "Could not read the package name from AndroidManifest.xml" }
 
         var edited = 0
         for (path in SETTINGS_XML_PATHS) {
             try {
-                document(path).use(::addSettingsEntry)
+                document(path).use { addSettingsEntry(it, packageName) }
                 edited++
             } catch (ignored: Exception) {
                 // This Gboard build has no such settings file: the other one is enough.
@@ -68,25 +73,11 @@ private fun addBackupActivity(document: Document) {
     } ?: document.createElement("activity").also(application::appendChild)
 
     activity.setAttributeNS(ANDROID_NS, "android:name", ACTIVITY_CLASS)
-    // Only Gboard's own settings opens it; an intent filter on it still needs this stated.
+    // Only Gboard's own settings opens it, through an explicit intent, so no intent filter.
     activity.setAttributeNS(ANDROID_NS, "android:exported", "false")
-
-    val hasFilter = activity.elementChildren("intent-filter").any { filter ->
-        filter.elementChildren("action").any { it.androidAttribute("name") == OPEN_ACTION }
-    }
-    if (!hasFilter) {
-        val filter = document.createElement("intent-filter")
-        filter.appendChild(document.createElement("action").also {
-            it.setAttributeNS(ANDROID_NS, "android:name", OPEN_ACTION)
-        })
-        filter.appendChild(document.createElement("category").also {
-            it.setAttributeNS(ANDROID_NS, "android:name", "android.intent.category.DEFAULT")
-        })
-        activity.appendChild(filter)
-    }
 }
 
-private fun addSettingsEntry(document: Document) {
+private fun addSettingsEntry(document: Document, packageName: String) {
     val root = document.documentElement
     val everything = root.elementChildren().flatMap { child ->
         if (child.tagName == CATEGORY_TAG) child.elementChildren() else listOf(child)
@@ -111,7 +102,9 @@ private fun addSettingsEntry(document: Document) {
 
     val intent = entry.elementChildren("intent").firstOrNull()
         ?: document.createElement("intent").also(entry::appendChild)
-    intent.setAttributeNS(ANDROID_NS, "android:action", OPEN_ACTION)
+    intent.setAttributeNS(ANDROID_NS, "android:action", "android.intent.action.MAIN")
+    intent.setAttributeNS(ANDROID_NS, "android:targetPackage", packageName)
+    intent.setAttributeNS(ANDROID_NS, "android:targetClass", ACTIVITY_CLASS)
 
     // Right below "Patches" when it is already there, otherwise at the end of the last list.
     val patchesParent = patchesEntry?.parentNode
