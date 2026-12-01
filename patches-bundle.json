@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-01T03:46:21",
-  "description": "## [1.1.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.0.0...v1.1.0) (2026-12-01)\n\n### ✨ New Features\n\n* add Learned words backup patch ([c5b3d40](https://github.com/richomeless/Gboard-learn-patch/commit/c5b3d4022a53ae7b53596f8ee32c0f0bf0529cca))",
-  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "created_at": "2026-12-01T05:47:04",
+  "description": "## [1.1.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.0...v1.1.1) (2026-12-01)\n\n### 🐛 Bug Fixes\n\n* open Learned words screen with an explicit intent ([0993d11](https://github.com/richomeless/Gboard-learn-patch/commit/0993d117c37ed5aabd4d476f591edc85bb84a3f7))",
+  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.1.1/patches-1.1.1.mpp",
   "signature_download_url": "",
-  "version": "1.1.0"
+  "version": "1.1.1"
 }
