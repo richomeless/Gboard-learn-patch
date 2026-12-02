@@ -1,3 +1,9 @@
+## [1.1.4](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.3...v1.1.4) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* Inject learned words into Gboard suggestion strip ([f372d7e](https://github.com/richomeless/Gboard-learn-patch/commit/f372d7efc87b55a202b24cefe9ca8011731ea810))
+
 ## [1.1.3](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.2...v1.1.3) (2026-12-01)
 
 ### 🐛 Bug Fixes
