@@ -2,6 +2,9 @@ package app.template.patches.gboard
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.patch.ApkFileType
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
@@ -51,6 +54,25 @@ private object OnWindowHiddenFingerprint : Fingerprint(
     parameters = listOf(),
 )
 
+/**
+ * Gboard's suggestion strip presenter (the one with LatinFixedCountCandidatesHolderView).
+ * b(candidates, highlighted, flag) receives the list Gboard is about to show.
+ */
+private object StripCandidatesFingerprint : Fingerprint(
+    definingClass = "Leyo;",
+    name = "b",
+    returnType = "V",
+    parameters = listOf("Ljava/util/List;", "Lowu;", "Z"),
+)
+
+/** LatinIme.t(candidate, flag): a suggestion was tapped. */
+private object SelectCandidateFingerprint : Fingerprint(
+    definingClass = "Lcom/google/android/apps/inputmethod/libs/latin5/LatinIme;",
+    name = "t",
+    returnType = "V",
+    parameters = listOf("Lowu;", "Z"),
+)
+
 /** Merges the extension (Java code) into the app. Not selectable on its own (no name). */
 internal val learnWordsExtensionPatch = bytecodePatch {
     extendWith("extensions/extension.mpe")
@@ -82,6 +104,25 @@ val learnTypedWordsPatch = patch(
             0,
             "invoke-static {p0, p3, p4}, $RUNTIME_CLASS;->onSelectionUpdated(" +
                 "Ljava/lang/Object;II)V"
+        )
+
+        // Suggestion strip: show Gboard's best suggestions plus learned words in the same strip.
+        // p1 = the candidate list; replaced by the merged list.
+        StripCandidatesFingerprint.method.addInstructions(
+            0,
+            "invoke-static {p1}, $RUNTIME_CLASS;->mergeCandidates(Ljava/util/List;)Ljava/util/List;\n" +
+                "move-result-object p1"
+        )
+
+        // Tap on a suggestion: our own words are committed here and Gboard's decoder is skipped.
+        // p1 = the tapped candidate. v0 is free at method entry.
+        SelectCandidateFingerprint.method.addInstructionsWithLabels(
+            0,
+            "invoke-static {p1}, $RUNTIME_CLASS;->onCandidateSelected(Ljava/lang/Object;)Z\n" +
+                "move-result v0\n" +
+                "if-eqz v0, :continue\n" +
+                "return-void",
+            ExternalLabel("continue", SelectCandidateFingerprint.method.getInstruction(0))
         )
 
         // Keyboard hidden: remove the suggestion bar.

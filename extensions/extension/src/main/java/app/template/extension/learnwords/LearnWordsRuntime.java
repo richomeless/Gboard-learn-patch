@@ -9,7 +9,12 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -143,20 +148,169 @@ public final class LearnWordsRuntime {
             hideNow();
             return;
         }
-        List<String> words = STORE.suggest(prefix, MAX_SUGGESTIONS);
-        if (words.isEmpty()) {
-            hideNow();
-            return;
+        // The suggestions are no longer drawn as a separate bar: Gboard asks for them in
+        // mergeCandidates() every time it refreshes its own suggestion strip.
+        hideNow();
+    }
+
+    // ---- Injection into Gboard's own suggestion strip (Gboard 18.5.4 class names). ----
+
+    /** Gboard's candidate class (Lowu;) and its builder (Lowr;), found by name once. */
+    private static final int STRIP_SLOTS = 3;
+    private static final int MAX_INJECTED = 2;
+    private static Class<?> candidateClass;
+    private static Class<?> builderClass;
+    private static Field fText;
+    private static Field fSlot;
+    private static Field fSlotB;
+    private static Method mBuild;
+    private static boolean reflectFailed;
+    /** The candidates created by the last merge, to recognise them when one is tapped. */
+    private static final List<Object> injected = new ArrayList<>();
+    private static final Comparator<Object> BY_SLOT = (a, b) -> slotOf(a) - slotOf(b);
+
+    /**
+     * Called at the start of Gboard's suggestion-strip update with the list it is about to show.
+     * Returns the list to show instead: Gboard's own best suggestions plus learned words.
+     */
+    public static List<Object> mergeCandidates(List<Object> original) {
+        try {
+            injected.clear();
+            if (original == null || original.isEmpty() || !fieldAllowed || reflectFailed) {
+                return original;
+            }
+            InputMethodService ime = service.get();
+            InputConnection connection = ime == null ? null : ime.getCurrentInputConnection();
+            CharSequence before = connection == null
+                    ? null : connection.getTextBeforeCursor(LearnSession.WINDOW, 0);
+            if (before == null) {
+                return original;
+            }
+            String prefix = WordText.currentPrefix(before);
+            if (prefix == null || WordText.letterCount(prefix) < MIN_PREFIX_LETTERS) {
+                return original;
+            }
+            if (!ensureReflection(original.get(0))) {
+                return original;
+            }
+            List<String> words = STORE.suggest(prefix, MAX_INJECTED + original.size());
+            // Skip words Gboard already suggests (or that are exactly what was typed).
+            List<String> fresh = new ArrayList<>();
+            for (String w : words) {
+                String shown = WordText.applyCase(prefix, w);
+                if (shown.equals(prefix) || containsText(original, shown)) {
+                    continue;
+                }
+                fresh.add(shown);
+                if (fresh.size() == MAX_INJECTED) {
+                    break;
+                }
+            }
+            if (fresh.isEmpty()) {
+                return original;
+            }
+            // Keep Gboard's strongest candidates, free the tail slots for learned words.
+            List<Object> sorted = new ArrayList<>(original);
+            Collections.sort(sorted, BY_SLOT);
+            int keep = Math.max(1, Math.min(sorted.size(), STRIP_SLOTS - fresh.size()));
+            List<Object> result = new ArrayList<>(sorted.subList(0, keep));
+            int slot = keep;
+            for (String w : fresh) {
+                if (slot >= STRIP_SLOTS) {
+                    break;
+                }
+                Object c = newCandidate(w, slot++);
+                if (c == null) {
+                    return original;
+                }
+                result.add(c);
+                injected.add(c);
+            }
+            return result;
+        } catch (Throwable t) {
+            reflectFailed = true;
+            injected.clear();
+            return original;
         }
-        for (int i = 0; i < words.size(); i++) {
-            words.set(i, WordText.applyCase(prefix, words.get(i)));
+    }
+
+    /**
+     * Called first thing when a suggestion is tapped. True when it was one of ours: the typed
+     * prefix is replaced by the word and Gboard's own handling is skipped.
+     */
+    public static boolean onCandidateSelected(Object candidate) {
+        try {
+            for (Object c : injected) {
+                if (c == candidate) {
+                    String word = textOf(c);
+                    injected.clear();
+                    if (word != null) {
+                        accept(word);
+                    }
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+            // Fall through to Gboard's own handling.
         }
-        FrameLayout inputView = resolveHost(ime);
-        if (inputView == null
-                || !StripView.show(inputView, words, WordText.hasArabic(prefix),
-                        LearnWordsRuntime::accept)) {
-            hideNow();
+        return false;
+    }
+
+    private static boolean ensureReflection(Object sample) throws Exception {
+        if (candidateClass != null) {
+            return true;
         }
+        candidateClass = sample.getClass();
+        ClassLoader loader = candidateClass.getClassLoader();
+        builderClass = Class.forName("owr", true, loader);
+        fText = candidateClass.getDeclaredField("a");
+        fText.setAccessible(true);
+        fSlot = candidateClass.getDeclaredField("l");
+        fSlot.setAccessible(true);
+        fSlotB = builderClass.getDeclaredField("l");
+        fSlotB.setAccessible(true);
+        Field builderText = builderClass.getDeclaredField("a");
+        builderText.setAccessible(true);
+        builderTextField = builderText;
+        mBuild = builderClass.getDeclaredMethod("a");
+        mBuild.setAccessible(true);
+        return true;
+    }
+
+    private static Field builderTextField;
+
+    private static Object newCandidate(String word, int slot) throws Exception {
+        Object builder = builderClass.getDeclaredConstructor().newInstance();
+        builderTextField.set(builder, word);
+        fSlotB.setInt(builder, slot);
+        return mBuild.invoke(builder);
+    }
+
+    private static int slotOf(Object candidate) {
+        try {
+            return fSlot.getInt(candidate);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private static String textOf(Object candidate) {
+        try {
+            Object t = fText.get(candidate);
+            return t == null ? null : t.toString();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static boolean containsText(List<Object> list, String text) {
+        for (Object c : list) {
+            String t = textOf(c);
+            if (t != null && t.equals(text)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void accept(String word) {
