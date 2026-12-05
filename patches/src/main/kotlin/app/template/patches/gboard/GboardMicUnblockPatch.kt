@@ -64,11 +64,12 @@ val autoUnblockMicPatch = patch(
     dependsOn(micUnblockManifestPatch)
 
     execute {
-        // p1 = the key event; read the key code of its first key and pass it on.
+        // p1 = the key event (register v25, too high for iget-object, so copy it to v0 first).
         // v0 / v1 are free at method entry.
         VoiceKeyHandlerFingerprint.method.addInstructions(
             0,
-            "iget-object v0, p1, Lohe;->b:[Lqbc;\n" +
+            "move-object/from16 v0, p1\n" +
+                "iget-object v0, v0, Lohe;->b:[Lqbc;\n" +
                 "const/4 v1, 0x0\n" +
                 "aget-object v0, v0, v1\n" +
                 "iget v0, v0, Lqbc;->c:I\n" +
@@ -79,7 +80,8 @@ val autoUnblockMicPatch = patch(
         // p0 = this runnable; v0..v2 are free at method entry.
         DictatingStateFingerprint.method.addInstructionsWithLabels(
             0,
-            "iget-object v0, p0, Liqk;->b:Lkxd;\n" +
+            "move-object/from16 v0, p0\n" +
+                "iget-object v0, v0, Liqk;->b:Lkxd;\n" +
                 "iget v1, v0, Lkxd;->b:I\n" +
                 "const/4 v2, 0x3\n" +
                 "if-ne v1, v2, :mic_default\n" +
