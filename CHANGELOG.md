@@ -1,3 +1,13 @@
+## [1.2.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.4...v1.2.0) (2026-12-05)
+
+### ✨ New Features
+
+* auto unblock microphone via Shizuku ([546f10b](https://github.com/richomeless/Gboard-learn-patch/commit/546f10bacd43b79e30862d86ed19a8a17103a2c1))
+
+### 🐛 Bug Fixes
+
+* allow Shizuku API minSdk 24 ([fc059a2](https://github.com/richomeless/Gboard-learn-patch/commit/fc059a25f62f52282b384fe192d88ce005758178))
+
 ## [1.1.4](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.3...v1.1.4) (2026-12-02)
 
 ### 🐛 Bug Fixes
