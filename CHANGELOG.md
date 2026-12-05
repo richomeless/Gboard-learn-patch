@@ -1,3 +1,9 @@
+## [1.2.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.2.0...v1.2.1) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* use low registers in mic hooks ([d3e566d](https://github.com/richomeless/Gboard-learn-patch/commit/d3e566de20ba4c40d599cbdf9425e400c2f1805c))
+
 ## [1.2.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.1.4...v1.2.0) (2026-12-05)
 
 ### ✨ New Features
