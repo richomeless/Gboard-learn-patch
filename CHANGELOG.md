@@ -1,3 +1,9 @@
+## [1.3.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.2.1...v1.3.0) (2026-12-06)
+
+### ✨ New Features
+
+* learned words first in suggestions ([38fdf45](https://github.com/richomeless/Gboard-learn-patch/commit/38fdf45eb9f3ee71c67bcea52c6332bd1269e440))
+
 ## [1.2.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.2.0...v1.2.1) (2026-12-05)
 
 ### 🐛 Bug Fixes
