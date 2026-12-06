@@ -27,7 +27,7 @@ import java.util.List;
  */
 public final class LearnWordsRuntime {
     private static final int MAX_SUGGESTIONS = 3;
-    private static final int MIN_PREFIX_LETTERS = 2;
+    private static final int MIN_PREFIX_LETTERS = 1;
 
     private static final WordStore STORE = new WordStore();
     private static final LearnSession SESSION = new LearnSession();
@@ -169,12 +169,33 @@ public final class LearnWordsRuntime {
     private static final List<Object> injected = new ArrayList<>();
     private static final Comparator<Object> BY_SLOT = (a, b) -> slotOf(a) - slotOf(b);
 
+    /** Slot values changed on Gboard candidates by the last merge, put back before the next one. */
+    private static final List<Object> shiftedCandidates = new ArrayList<>();
+    private static final List<Integer> shiftedOriginalSlots = new ArrayList<>();
+    private static boolean canShiftSlots;
+
+    private static void restoreShiftedSlots() {
+        for (int i = 0; i < shiftedCandidates.size(); i++) {
+            try {
+                fSlot.setInt(shiftedCandidates.get(i), shiftedOriginalSlots.get(i));
+            } catch (Throwable ignored) {
+                // Nothing to restore.
+            }
+        }
+        shiftedCandidates.clear();
+        shiftedOriginalSlots.clear();
+    }
+
     /**
      * Called at the start of Gboard's suggestion-strip update with the list it is about to show.
-     * Returns the list to show instead: Gboard's own best suggestions plus learned words.
+     * Returns the list to show instead: the learned words you type most come FIRST, then
+     * Gboard's own best suggestions fill the remaining slots.
      */
     public static List<Object> mergeCandidates(List<Object> original) {
         try {
+            if (candidateClass != null) {
+                restoreShiftedSlots();
+            }
             injected.clear();
             if (original == null || original.isEmpty() || !fieldAllowed || reflectFailed) {
                 return original;
@@ -193,12 +214,13 @@ public final class LearnWordsRuntime {
             if (!ensureReflection(original.get(0))) {
                 return original;
             }
-            List<String> words = STORE.suggest(prefix, MAX_INJECTED + original.size());
-            // Skip words Gboard already suggests (or that are exactly what was typed).
+            List<String> words = STORE.suggest(prefix, MAX_INJECTED + 2);
+            // Only skip what is exactly what was typed. A word Gboard also suggests still goes
+            // first; Gboard's copy of it is dropped below.
             List<String> fresh = new ArrayList<>();
             for (String w : words) {
                 String shown = WordText.applyCase(prefix, w);
-                if (shown.equals(prefix) || containsText(original, shown)) {
+                if (shown.equals(prefix) || fresh.contains(shown)) {
                     continue;
                 }
                 fresh.add(shown);
@@ -209,26 +231,52 @@ public final class LearnWordsRuntime {
             if (fresh.isEmpty()) {
                 return original;
             }
-            // Keep Gboard's strongest candidates, free the tail slots for learned words.
             List<Object> sorted = new ArrayList<>(original);
             Collections.sort(sorted, BY_SLOT);
-            int keep = Math.max(1, Math.min(sorted.size(), STRIP_SLOTS - fresh.size()));
-            List<Object> result = new ArrayList<>(sorted.subList(0, keep));
-            int slot = keep;
-            for (String w : fresh) {
-                if (slot >= STRIP_SLOTS) {
-                    break;
+            int base = slotOf(sorted.get(0));
+
+            // Gboard's candidates, best first, without the words we show ourselves.
+            List<Object> rest = new ArrayList<>();
+            for (Object c : sorted) {
+                String t = textOf(c);
+                if (t != null && fresh.contains(t)) {
+                    continue;
                 }
-                Object c = newCandidate(w, slot++);
+                rest.add(c);
+            }
+            int room = Math.max(0, STRIP_SLOTS - fresh.size());
+
+            List<Object> result = new ArrayList<>();
+            // Learned words take the first slots.
+            for (int i = 0; i < fresh.size(); i++) {
+                Object c = newCandidate(fresh.get(i), base + i);
                 if (c == null) {
                     return original;
                 }
                 result.add(c);
                 injected.add(c);
             }
+            // Gboard's candidates move behind them (or, if slots cannot be moved, only the ones
+            // that do not collide with a learned word are kept).
+            int next = base + fresh.size();
+            for (Object c : rest) {
+                if (result.size() - fresh.size() >= room) {
+                    break;
+                }
+                if (canShiftSlots) {
+                    int old = slotOf(c);
+                    fSlot.setInt(c, next++);
+                    shiftedCandidates.add(c);
+                    shiftedOriginalSlots.add(old);
+                } else if (slotOf(c) < base + fresh.size()) {
+                    continue;
+                }
+                result.add(c);
+            }
             return result;
         } catch (Throwable t) {
             reflectFailed = true;
+            restoreShiftedSlots();
             injected.clear();
             return original;
         }
@@ -267,6 +315,12 @@ public final class LearnWordsRuntime {
         fText.setAccessible(true);
         fSlot = candidateClass.getDeclaredField("l");
         fSlot.setAccessible(true);
+        try {
+            fSlot.setInt(sample, fSlot.getInt(sample));
+            canShiftSlots = true;
+        } catch (Throwable t) {
+            canShiftSlots = false;
+        }
         fSlotB = builderClass.getDeclaredField("l");
         fSlotB.setAccessible(true);
         Field builderText = builderClass.getDeclaredField("a");

@@ -82,7 +82,8 @@ internal val learnWordsExtensionPatch = bytecodePatch {
 val learnTypedWordsPatch = patch(
     name = "Learn typed words",
     description = "Gboard remembers the words you type (Arabic and English), stores them only on " +
-        "the phone, and suggests them from the first letters once you have typed a word twice.",
+        "the phone, and suggests them first, ahead of Gboard's own suggestions, from the first " +
+        "letters once you have typed a word twice.",
     default = true
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
