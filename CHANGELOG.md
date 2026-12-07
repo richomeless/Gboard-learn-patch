@@ -1,3 +1,9 @@
+## [1.3.1-dev.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.3.0...v1.3.1-dev.1) (2026-12-07)
+
+### 🐛 Bug Fixes
+
+* support Gboard 18.8.3 ([9394e17](https://github.com/richomeless/Gboard-learn-patch/commit/9394e174e449ce969e7778456126bcd07a2d19cb))
+
 ## [1.3.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.2.1...v1.3.0) (2026-12-06)
 
 ### ✨ New Features
