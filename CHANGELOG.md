@@ -1,3 +1,9 @@
+## [1.5.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.4.0...v1.5.0) (2026-12-07)
+
+### ✨ New Features
+
+* show typed count next to each learned word ([74b66b9](https://github.com/richomeless/Gboard-learn-patch/commit/74b66b9fd459e941df6a745355031b080640c0a5))
+
 ## [1.4.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.3.1...v1.4.0) (2026-12-07)
 
 ### ✨ New Features
