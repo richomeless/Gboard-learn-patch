@@ -1,3 +1,9 @@
+## [1.4.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.3.1...v1.4.0) (2026-12-07)
+
+### ✨ New Features
+
+* learned words list screen, fix candidate builder for Gboard 18.8.3 ([010bb2f](https://github.com/richomeless/Gboard-learn-patch/commit/010bb2f9223082e4ad6d859587f44acc0ca0e4eb))
+
 ## [1.3.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.3.0...v1.3.1) (2026-12-07)
 
 ### 🐛 Bug Fixes
