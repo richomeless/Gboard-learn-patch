@@ -116,6 +116,15 @@ public final class LearnWordsRuntime {
         return STORE.size();
     }
 
+    /** Learned words with how many times each was typed, most used first: {String word, Integer count}. */
+    public static List<Object[]> learnedWordsWithCounts() {
+        List<Object[]> out = new ArrayList<>();
+        for (WordIndex.Entry entry : STORE.snapshot()) {
+            out.add(new Object[] {entry.display, entry.count});
+        }
+        return out;
+    }
+
     /** The learned words as plain text, most used first (for the "View learned words" screen). */
     public static List<String> learnedWordsList() {
         List<String> out = new ArrayList<>();

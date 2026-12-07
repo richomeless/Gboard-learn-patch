@@ -8,6 +8,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.View;
@@ -40,6 +44,7 @@ public final class LearnedWordsListActivity extends Activity {
     private final WordAdapter adapter = new WordAdapter();
 
     private List<String> words = new ArrayList<>();
+    private List<Integer> counts = new ArrayList<>();
     private List<String> keys = new ArrayList<>();
     private List<String> lower = new ArrayList<>();
 
@@ -201,13 +206,16 @@ public final class LearnedWordsListActivity extends Activity {
     private void load() {
         io.execute(() -> {
             final List<String> loaded = new ArrayList<>();
+            final List<Integer> loadedCounts = new ArrayList<>();
             final List<String> loadedKeys = new ArrayList<>();
             final List<String> loadedLower = new ArrayList<>();
             String error = null;
             try {
                 if (LearnWordsRuntime.prepareForBackup(this)) {
-                    for (String word : LearnWordsRuntime.learnedWordsList()) {
+                    for (Object[] row : LearnWordsRuntime.learnedWordsWithCounts()) {
+                        String word = (String) row[0];
                         loaded.add(word);
+                        loadedCounts.add((Integer) row[1]);
                         loadedKeys.add(WordText.key(word));
                         loadedLower.add(word.toLowerCase(Locale.ROOT));
                     }
@@ -223,6 +231,7 @@ public final class LearnedWordsListActivity extends Activity {
                     return;
                 }
                 words = loaded;
+                counts = loadedCounts;
                 keys = loadedKeys;
                 lower = loadedLower;
                 if (failure != null) {
@@ -235,18 +244,19 @@ public final class LearnedWordsListActivity extends Activity {
 
     private void applyFilter() {
         String query = searchView.getText().toString().trim();
-        List<String> shown;
+        List<Integer> shown = new ArrayList<>();
         if (query.isEmpty()) {
-            shown = words;
+            for (int i = 0; i < words.size(); i++) {
+                shown.add(i);
+            }
         } else {
             String queryKey = WordText.key(query);
             String queryLower = query.toLowerCase(Locale.ROOT);
-            shown = new ArrayList<>();
             for (int i = 0; i < words.size(); i++) {
                 boolean hit = lower.get(i).contains(queryLower)
                         || (!queryKey.isEmpty() && keys.get(i).contains(queryKey));
                 if (hit) {
-                    shown.add(words.get(i));
+                    shown.add(i);
                 }
             }
         }
@@ -259,9 +269,9 @@ public final class LearnedWordsListActivity extends Activity {
     }
 
     private final class WordAdapter extends BaseAdapter {
-        private List<String> items = new ArrayList<>();
+        private List<Integer> items = new ArrayList<>();
 
-        void set(List<String> list) {
+        void set(List<Integer> list) {
             items = list;
             notifyDataSetChanged();
         }
@@ -273,7 +283,7 @@ public final class LearnedWordsListActivity extends Activity {
 
         @Override
         public Object getItem(int position) {
-            return items.get(position);
+            return words.get(items.get(position));
         }
 
         @Override
@@ -291,7 +301,15 @@ public final class LearnedWordsListActivity extends Activity {
                 row.setPadding(dp(4), dp(12), dp(4), dp(12));
                 row.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
             }
-            row.setText(items.get(position));
+            int index = items.get(position);
+            String word = words.get(index);
+            String times = "  \u00D7" + counts.get(index);
+            SpannableStringBuilder label = new SpannableStringBuilder(word + times);
+            label.setSpan(new ForegroundColorSpan(textSecondary()), word.length(),
+                    label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            label.setSpan(new RelativeSizeSpan(0.75f), word.length(), label.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            row.setText(label);
             return row;
         }
     }
