@@ -29,8 +29,13 @@ import rikka.shizuku.Shizuku;
  * Two kinds of voice typing are handled:
  * - Standard: hooks in the voice key handler (onVoiceKey) and the "dictating state changed"
  *   callback (onDictating).
- * - Rambler (agentic dictation): it skips those hooks, but logs when it is activated / deactivated,
- *   and Gboard can read its own log lines, so a logcat watcher reports them (see start()).
+ * - Rambler (agentic dictation): it skips those hooks, but logs what it does, and Gboard can read
+ *   its own log lines, so a logcat watcher reports them (see start()). Rambler's lifecycle is:
+ *   onActivate -> (often an onDeactivate a second later, while the keyboard type switches) ->
+ *   onVoiceStart -> onListeningStop / abortVoiceSession / onVoiceStop. The "deactivate" in the
+ *   middle does NOT mean dictation is over, so the real session is tracked from onVoiceStart to
+ *   onVoiceStop, and a deactivation only starts a grace period (AGENTIC_GRACE_MS) during which
+ *   the microphone stays unblocked so the voice session that follows is not cut off.
  *
  * Each mode has its own flag, and one small tick loop (running only while something is active or
  * the microphone is still unblocked) decides what the microphone should be. That way one mode
@@ -53,8 +58,13 @@ public final class MicUnblockRuntime {
     private static final long LAUNCH_TIMEOUT_MS = 20_000L;
     /** Wait a little after dictation ends so a quick restart does not flip the toggle twice. */
     private static final long REBLOCK_DELAY_MS = 1_500L;
-    /** Safety net: a Rambler session whose "deactivated" line was missed is dropped after this. */
+    /** Safety net: a Rambler session whose "stop" line was missed is dropped after this. */
     private static final long AGENTIC_MAX_MS = 10 * 60_000L;
+    /**
+     * After Rambler logs "onDeactivate" the microphone is kept unblocked for this long: Rambler
+     * deactivates itself while the keyboard type switches, right before onVoiceStart arrives.
+     */
+    private static final long AGENTIC_GRACE_MS = 8_000L;
 
     private static final long TICK_MS = 1_000L;
     private static final long TICK_SLOW_MS = 10_000L;
@@ -96,6 +106,11 @@ public final class MicUnblockRuntime {
     // Rambler (set from its log lines).
     private static volatile boolean adActive;
     private static volatile long adSince;
+    /** A Rambler voice session is running (onVoiceStart seen, onVoiceStop not yet). */
+    private static volatile boolean adVoice;
+    private static volatile long adVoiceSince;
+    /** Keep the microphone unblocked until this time (after a Rambler deactivation). */
+    private static volatile long adHoldUntil;
 
     /** What we last asked the microphone toggle to be. */
     private static volatile int target = UNKNOWN;
@@ -147,6 +162,7 @@ public final class MicUnblockRuntime {
             checkWatcher();
             rec("keyboard shown: want=" + wanted(SystemClock.elapsedRealtime())
                     + ", mic=" + targetName() + ", rambler=" + adActive
+                    + ", ramblerVoice=" + adVoice
                     + ", dictating=" + dictating
                     + ", watcherAlive=" + (watcherThread != null && watcherThread.isAlive()));
             kick();
@@ -202,8 +218,32 @@ public final class MicUnblockRuntime {
             rec("event: rambler deactivation line ignored (was not active)");
             return;
         }
-        rec("event: rambler deactivated");
+        // Rambler deactivates itself while the keyboard type switches, right before the voice
+        // session starts. Do not drop the microphone now: keep it for a grace period, and let
+        // onVoiceStart / onVoiceStop decide.
+        rec("event: rambler deactivated (mic kept for " + AGENTIC_GRACE_MS + " ms)");
         adActive = false;
+        adHoldUntil = SystemClock.elapsedRealtime() + AGENTIC_GRACE_MS;
+        kick();
+    }
+
+    private static void onAgenticVoiceStart() {
+        rec("event: rambler voice start");
+        adVoiceSince = SystemClock.elapsedRealtime();
+        adVoice = true;
+        launchPending = false;
+        kick();
+    }
+
+    private static void onAgenticVoiceStop(String why) {
+        if (!adVoice) {
+            rec("event: rambler " + why + " ignored (no voice session)");
+            return;
+        }
+        rec("event: rambler voice end (" + why + ")");
+        adVoice = false;
+        adActive = false;
+        adHoldUntil = 0L;
         kick();
     }
 
@@ -217,6 +257,8 @@ public final class MicUnblockRuntime {
     private static boolean wanted(long now) {
         return dictating
                 || (adActive && now - adSince < AGENTIC_MAX_MS)
+                || (adVoice && now - adVoiceSince < AGENTIC_MAX_MS)
+                || now < adHoldUntil
                 || (launchPending && now < launchDeadline);
     }
 
@@ -432,9 +474,18 @@ public final class MicUnblockRuntime {
             if (line.contains(AGENTIC_TAG)) {
                 // Rambler's own lines, as they arrive (they show what it logs on each tap).
                 rec("rambler log: " + line);
-                if (line.contains("onActivate: activating")) {
+                if (line.contains("onVoiceStart")) {
+                    onAgenticVoiceStart();
+                } else if (line.contains("onVoiceStop")) {
+                    onAgenticVoiceStop("onVoiceStop");
+                } else if (line.contains("onListeningStop")) {
+                    onAgenticVoiceStop("onListeningStop");
+                } else if (line.contains("abortVoiceSession")) {
+                    // Ends a running voice session; otherwise it is only noise.
+                    onAgenticVoiceStop("abortVoiceSession");
+                } else if (line.contains("onActivate: activating")) {
                     onAgenticActivated();
-                } else if (line.contains("onDeactivate") || line.contains("abortVoiceSession")) {
+                } else if (line.contains("onDeactivate")) {
                     onAgenticDeactivated();
                 }
             } else {
