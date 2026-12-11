@@ -44,7 +44,7 @@ import rikka.shizuku.Shizuku;
  *
  * Diagnostic log: everything that happens (events, decisions, Shizuku results, Rambler's own log
  * lines) is kept in a small in-memory ring and written, a few seconds after the last change, to
- * /sdcard/Download/gboard-mic-log.txt through Shizuku, so it can be opened and pasted.
+ * /sdcard/.gboard-mic/mic-log.txt (a hidden folder) through Shizuku, so it can be opened and pasted.
  */
 public final class MicUnblockRuntime {
     private static final String TAG = "MicUnblock";
@@ -81,7 +81,11 @@ public final class MicUnblockRuntime {
     /** Nothing was changed by us (or the last unblock failed), so the microphone is left alone. */
     private static final int UNKNOWN = -1;
 
-    private static final String LOG_FILE = "/sdcard/Download/gboard-mic-log.txt";
+    /** Hidden folder (the leading dot) on the sdcard, so the log never shows up in Downloads. */
+    private static final String LOG_DIR = "/sdcard/.gboard-mic";
+    private static final String LOG_FILE = LOG_DIR + "/mic-log.txt";
+    /** Where older versions put the log: removed whenever the new one is written. */
+    private static final String OLD_LOG_FILE = "/sdcard/Download/gboard-mic-log.txt";
     private static final int LOG_MAX_LINES = 700;
     private static final int LOG_MAX_LINE_CHARS = 220;
     private static final long LOG_FLUSH_DELAY_MS = 3_000L;
@@ -552,7 +556,8 @@ public final class MicUnblockRuntime {
             }
             byte[] data = sb.toString().getBytes(StandardCharsets.UTF_8);
 
-            java.lang.Process p = shizukuProcess(new String[]{"sh", "-c", "cat > " + LOG_FILE});
+            java.lang.Process p = shizukuProcess(new String[]{"sh", "-c",
+                    "mkdir -p " + LOG_DIR + " && cat > " + LOG_FILE + "; rm -f " + OLD_LOG_FILE});
             OutputStream out = p.getOutputStream();
             out.write(data);
             out.close();
