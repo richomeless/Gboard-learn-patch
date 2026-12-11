@@ -1,3 +1,9 @@
+## [1.6.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.5.4...v1.6.0) (2026-12-11)
+
+### ✨ New Features
+
+* **mic:** add Mic log screen in Gboard settings, keep log in private file ([46ae201](https://github.com/richomeless/Gboard-learn-patch/commit/46ae2015af1c38274916647599de0e4cc5082bf0))
+
 ## [1.5.4](https://github.com/richomeless/Gboard-learn-patch/compare/v1.5.3...v1.5.4) (2026-12-11)
 
 ### 🐛 Bug Fixes
