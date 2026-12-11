@@ -1,3 +1,9 @@
+## [1.5.3](https://github.com/richomeless/Gboard-learn-patch/compare/v1.5.2...v1.5.3) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* add diagnostic log for mic unblock ([94a840d](https://github.com/richomeless/Gboard-learn-patch/commit/94a840d05f9d69072cf7bc69b59146f521002e0d))
+
 ## [1.5.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.5.1...v1.5.2) (2026-12-11)
 
 ### 🐛 Bug Fixes
