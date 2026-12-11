@@ -1,3 +1,9 @@
+## [1.7.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.7.1...v1.7.2) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* **mic:** restore 1.5.4 mic code, write log to hidden sdcard folder ([fa7a073](https://github.com/richomeless/Gboard-learn-patch/commit/fa7a07332dc9c99b1405128091b382b7a65dbb32))
+
 ## [1.7.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.7.0...v1.7.1) (2026-12-11)
 
 ### 🐛 Bug Fixes
