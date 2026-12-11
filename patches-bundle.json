@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-11T02:07:15",
-  "description": "## [1.6.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.5.4...v1.6.0) (2026-12-11)\n\n### ✨ New Features\n\n* **mic:** add Mic log screen in Gboard settings, keep log in private file ([46ae201](https://github.com/richomeless/Gboard-learn-patch/commit/46ae2015af1c38274916647599de0e4cc5082bf0))",
-  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.6.0/patches-1.6.0.mpp",
+  "created_at": "2026-12-11T02:09:52",
+  "description": "## [1.7.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.6.0...v1.7.0) (2026-12-11)\n\n### ✨ New Features\n\n* **words:** show learned words as a card grid ([60345ac](https://github.com/richomeless/Gboard-learn-patch/commit/60345acf96c75c9a9a4a27729358648b3e10c68c))",
+  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.7.0/patches-1.7.0.mpp",
   "signature_download_url": "",
-  "version": "1.6.0"
+  "version": "1.7.0"
 }
