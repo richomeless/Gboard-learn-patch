@@ -1,3 +1,9 @@
+## [1.5.4](https://github.com/richomeless/Gboard-learn-patch/compare/v1.5.3...v1.5.4) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* **mic:** keep mic unblocked during Rambler voice session ([65793a6](https://github.com/richomeless/Gboard-learn-patch/commit/65793a6ab0a501849561ed3c3d9dbb0dfe70e022))
+
 ## [1.5.3](https://github.com/richomeless/Gboard-learn-patch/compare/v1.5.2...v1.5.3) (2026-12-11)
 
 ### 🐛 Bug Fixes
