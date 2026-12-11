@@ -1,3 +1,9 @@
+## [1.7.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.6.0...v1.7.0) (2026-12-11)
+
+### ✨ New Features
+
+* **words:** show learned words as a card grid ([60345ac](https://github.com/richomeless/Gboard-learn-patch/commit/60345acf96c75c9a9a4a27729358648b3e10c68c))
+
 ## [1.6.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.5.4...v1.6.0) (2026-12-11)
 
 ### ✨ New Features
