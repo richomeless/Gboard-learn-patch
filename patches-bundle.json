@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-11T03:09:32",
-  "description": "## [1.7.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.7.0...v1.7.1) (2026-12-11)\n\n### 🐛 Bug Fixes\n\n* **mic:** restore 1.5.4 mic code, drop Mic log screen ([69d1387](https://github.com/richomeless/Gboard-learn-patch/commit/69d13870328abf9593165e235ba5644e9da6b166))",
-  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.7.1/patches-1.7.1.mpp",
+  "created_at": "2026-12-11T03:52:48",
+  "description": "## [1.7.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.7.1...v1.7.2) (2026-12-11)\n\n### 🐛 Bug Fixes\n\n* **mic:** restore 1.5.4 mic code, write log to hidden sdcard folder ([fa7a073](https://github.com/richomeless/Gboard-learn-patch/commit/fa7a07332dc9c99b1405128091b382b7a65dbb32))",
+  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.7.2/patches-1.7.2.mpp",
   "signature_download_url": "",
-  "version": "1.7.1"
+  "version": "1.7.2"
 }
