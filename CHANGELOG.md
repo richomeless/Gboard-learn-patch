@@ -1,3 +1,9 @@
+## [1.7.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.7.0...v1.7.1) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* **mic:** restore 1.5.4 mic code, drop Mic log screen ([69d1387](https://github.com/richomeless/Gboard-learn-patch/commit/69d13870328abf9593165e235ba5644e9da6b166))
+
 ## [1.7.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.6.0...v1.7.0) (2026-12-11)
 
 ### ✨ New Features
