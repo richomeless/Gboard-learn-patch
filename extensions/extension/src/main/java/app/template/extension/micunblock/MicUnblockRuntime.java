@@ -1,6 +1,5 @@
 package app.template.extension.micunblock;
 
-import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -8,11 +7,8 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.BufferedReader;
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -47,9 +43,8 @@ import rikka.shizuku.Shizuku;
  * corrected by the next tick, and a failed command is retried. Never throws into Gboard.
  *
  * Diagnostic log: everything that happens (events, decisions, Shizuku results, Rambler's own log
- * lines) is kept in a small in-memory ring and written, a few seconds after the last change, to a
- * private file of Gboard (files/gboard-mic-log.txt). It is read from Gboard's settings ("Mic log"
- * screen, see MicLogActivity), where it can be copied or shared. Nothing is written to Downloads.
+ * lines) is kept in a small in-memory ring and written, a few seconds after the last change, to
+ * /sdcard/Download/gboard-mic-log.txt through Shizuku, so it can be opened and pasted.
  */
 public final class MicUnblockRuntime {
     private static final String TAG = "MicUnblock";
@@ -86,10 +81,12 @@ public final class MicUnblockRuntime {
     /** Nothing was changed by us (or the last unblock failed), so the microphone is left alone. */
     private static final int UNKNOWN = -1;
 
-    private static final String LOG_FILE_NAME = "gboard-mic-log.txt";
+    private static final String LOG_FILE = "/sdcard/Download/gboard-mic-log.txt";
     private static final int LOG_MAX_LINES = 700;
     private static final int LOG_MAX_LINE_CHARS = 220;
     private static final long LOG_FLUSH_DELAY_MS = 3_000L;
+    private static final long LOG_RETRY_DELAY_MS = 15_000L;
+    private static final int LOG_MAX_RETRIES = 20;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     // One thread, so unblock / block commands always run in the order they were requested.
@@ -100,8 +97,7 @@ public final class MicUnblockRuntime {
     private static final ArrayDeque<String> LOG_LINES = new ArrayDeque<>();
     private static final SimpleDateFormat LOG_TIME = new SimpleDateFormat("HH:mm:ss.SSS", Locale.US);
     private static final AtomicBoolean flushScheduled = new AtomicBoolean(false);
-    /** Gboard's private files directory (set when the keyboard is first shown). */
-    private static volatile File logDir;
+    private static int flushRetries; // LOG_EXEC thread only
 
     // Standard voice typing.
     private static volatile boolean dictating;
@@ -156,15 +152,7 @@ public final class MicUnblockRuntime {
      * now and then that it still receives lines, and re-runs the decision loop.
      */
     public static void start() {
-        start(null);
-    }
-
-    /** Same as {@link #start()}; the context (the input service) tells where the log file goes. */
-    public static void start(Context context) {
         try {
-            if (context != null && logDir == null) {
-                logDir = context.getFilesDir();
-            }
             if (!startedOnce) {
                 startedOnce = true;
                 rec("=== Gboard process started: pid=" + android.os.Process.myPid()
@@ -540,75 +528,40 @@ public final class MicUnblockRuntime {
         }
     }
 
-    /** Writes the ring to the private log file (no Shizuku, no storage permission). */
+    /** Writes the ring to LOG_FILE through Shizuku (shell can write to /sdcard/Download). */
     private static void writeLog() {
         try {
-            File dir = logDir;
-            if (dir == null) {
-                return; // the lines stay in the ring until the keyboard gives us a context
+            if (!Shizuku.pingBinder() || Shizuku.isPreV11()
+                    || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                // Try again later; the lines stay in the ring meanwhile.
+                if (flushRetries++ < LOG_MAX_RETRIES
+                        && flushScheduled.compareAndSet(false, true)) {
+                    MAIN.postDelayed(FLUSH, LOG_RETRY_DELAY_MS);
+                }
+                return;
             }
-            byte[] data = ringText().getBytes(StandardCharsets.UTF_8);
-            try (FileOutputStream out = new FileOutputStream(new File(dir, LOG_FILE_NAME), false)) {
-                out.write(data);
+            flushRetries = 0;
+
+            StringBuilder sb = new StringBuilder();
+            sb.append("Gboard mic patch log (oldest first, last ")
+                    .append(LOG_MAX_LINES).append(" lines)\n");
+            synchronized (LOG_LINES) {
+                for (String line : LOG_LINES) {
+                    sb.append(line).append('\n');
+                }
+            }
+            byte[] data = sb.toString().getBytes(StandardCharsets.UTF_8);
+
+            java.lang.Process p = shizukuProcess(new String[]{"sh", "-c", "cat > " + LOG_FILE});
+            OutputStream out = p.getOutputStream();
+            out.write(data);
+            out.close();
+            int exit = p.waitFor();
+            if (exit != 0) {
+                Log.w(TAG, "writing the log file failed, exit=" + exit);
             }
         } catch (Throwable t) {
             Log.w(TAG, "writeLog failed", t);
-        }
-    }
-
-    private static String ringText() {
-        StringBuilder sb = new StringBuilder();
-        synchronized (LOG_LINES) {
-            for (String line : LOG_LINES) {
-                sb.append(line).append('\n');
-            }
-        }
-        return sb.toString();
-    }
-
-    // ---- log access for the "Mic log" screen ----
-
-    /**
-     * The whole log, oldest line first. Uses the live ring when this process has one, otherwise
-     * the file written by the keyboard process. Empty string when there is nothing.
-     */
-    public static String getLogText(Context context) {
-        try {
-            String live = ringText();
-            if (!live.isEmpty()) {
-                return live;
-            }
-            File file = new File(context.getFilesDir(), LOG_FILE_NAME);
-            if (!file.isFile()) {
-                return "";
-            }
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            try (FileInputStream in = new FileInputStream(file)) {
-                byte[] buffer = new byte[16 * 1024];
-                int read;
-                while ((read = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, read);
-                }
-            }
-            return new String(out.toByteArray(), StandardCharsets.UTF_8);
-        } catch (Throwable t) {
-            Log.w(TAG, "getLogText failed", t);
-            return "";
-        }
-    }
-
-    /** Empties the ring and deletes the log file. */
-    public static void clearLog(Context context) {
-        try {
-            synchronized (LOG_LINES) {
-                LOG_LINES.clear();
-            }
-            File file = new File(context.getFilesDir(), LOG_FILE_NAME);
-            if (file.exists() && !file.delete()) {
-                Log.w(TAG, "could not delete the log file");
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "clearLog failed", t);
         }
     }
 }
