@@ -1,3 +1,9 @@
+## [1.10.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.10.1...v1.10.2) (2026-12-13)
+
+### 🐛 Bug Fixes
+
+* LW patch screens crashed on open (insets controller was null) ([a4fbf9d](https://github.com/richomeless/Gboard-learn-patch/commit/a4fbf9d32f2341c8113ded59796b0e508f5d2c70))
+
 ## [1.10.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.10.0...v1.10.1) (2026-12-13)
 
 ### 🐛 Bug Fixes
