@@ -1,3 +1,9 @@
+## [1.9.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.8.0...v1.9.0) (2026-12-13)
+
+### ✨ New Features
+
+* add per-app keyboard language patch ([c9e08fd](https://github.com/richomeless/Gboard-learn-patch/commit/c9e08fd183d75a217ee83afe9a0d6accc0dc88ae))
+
 ## [1.8.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.7.2...v1.8.0) (2026-12-13)
 
 ### ✨ New Features
