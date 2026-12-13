@@ -1,3 +1,9 @@
+## [1.8.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.7.2...v1.8.0) (2026-12-13)
+
+### ✨ New Features
+
+* add English keyboard in Termux patch ([7bc6e7c](https://github.com/richomeless/Gboard-learn-patch/commit/7bc6e7c128cca0234791a1a0e82545b9f8222cc2))
+
 ## [1.7.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.7.1...v1.7.2) (2026-12-11)
 
 ### 🐛 Bug Fixes
