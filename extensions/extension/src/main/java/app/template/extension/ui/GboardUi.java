@@ -142,11 +142,18 @@ public final class GboardUi {
         window.setStatusBarColor(background);
         window.setNavigationBarColor(background);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController controller = window.getInsetsController();
-            if (controller != null) {
-                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                controller.setSystemBarsAppearance(night ? 0 : mask, mask);
+            try {
+                // getDecorView() makes sure the window is set up: without it the controller of
+                // the window is not there yet and getInsetsController() crashes.
+                window.getDecorView();
+                WindowInsetsController controller = window.getInsetsController();
+                if (controller != null) {
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    controller.setSystemBarsAppearance(night ? 0 : mask, mask);
+                }
+            } catch (Throwable ignored) {
+                // Only the colour of the status bar icons; the screen works without it.
             }
         } else if (!night && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             View decor = window.getDecorView();
@@ -288,7 +295,12 @@ public final class GboardUi {
     /** Card background for a row of the given kind (cached, safe to call for every list row). */
     public Drawable rowBackground(int kind) {
         if (backgrounds[kind] == null) {
-            backgrounds[kind] = buildBackground(kind).getConstantState();
+            Drawable built = buildBackground(kind);
+            Drawable.ConstantState state = built.getConstantState();
+            if (state == null) {
+                return built;
+            }
+            backgrounds[kind] = state;
         }
         return backgrounds[kind].newDrawable();
     }
