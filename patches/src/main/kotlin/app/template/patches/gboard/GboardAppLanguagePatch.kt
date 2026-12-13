@@ -9,22 +9,8 @@ import org.w3c.dom.Element
 
 private const val APP_LANG_CLASS = "Lapp/template/extension/applanguage/AppLanguageRuntime"
 private const val APP_LANG_ACTIVITY = "app.template.extension.applanguage.AppLanguageActivity"
-private const val APP_LANG_ENTRY_KEY = "app_keyboard_language_entry"
-private const val APP_LANG_ENTRY_TITLE = "App keyboard language"
-
-// The "Patches" entry that jasonwu1994/Gboard-patches puts at the bottom of Gboard's settings.
-private const val APP_LANG_PATCHES_ENTRY_KEY = "gboard_patches_entry"
-
 private const val APP_LANG_ANDROID_NS = "http://schemas.android.com/apk/res/android"
-private const val APP_LANG_HEADER_TAG =
-    "com.google.android.libraries.inputmethod.settings.widget.HeaderPreference"
-private const val APP_LANG_RATE_US_TAG =
-    "com.google.android.libraries.inputmethod.rateus.RateUsPreference"
-private const val APP_LANG_CATEGORY_TAG = "androidx.preference.PreferenceCategory"
-private const val APP_LANG_FOOTER_TAG = "com.android.settingslib.widget.FooterPreference"
 private const val QUERY_ALL_PACKAGES = "android.permission.QUERY_ALL_PACKAGES"
-
-private val APP_LANG_SETTINGS_XML_PATHS = listOf("res/xml/settings.xml", "res/xml/settings_legacy.xml")
 
 /** InputMethodService.onStartInputView(EditorInfo, boolean) of Gboard 18.8.3 (class "pki"). */
 private object AppLanguageStartInputViewFingerprint : Fingerprint(
@@ -35,37 +21,24 @@ private object AppLanguageStartInputViewFingerprint : Fingerprint(
 )
 
 /**
- * Resources of the patch (not selectable on its own): the settings screen activity, the permission
- * to list the installed apps, and the "App keyboard language" entry in Gboard's settings.
+ * Resources of the patch (not selectable on its own): the settings screen activity and the
+ * permission to list the installed apps. The screen is opened from the "LW patch" entry.
  */
 internal val appLanguageResourcePatch = resourcePatch {
-    finalize {
-        var packageName = ""
-        document("AndroidManifest.xml").use {
-            packageName = it.documentElement.getAttribute("package")
-            addAppLanguageManifest(it)
-        }
-        check(packageName.isNotBlank()) { "Could not read the package name from AndroidManifest.xml" }
+    dependsOn(lwHubResourcePatch)
 
-        var edited = 0
-        for (path in APP_LANG_SETTINGS_XML_PATHS) {
-            try {
-                document(path).use { addAppLanguageEntry(it, packageName) }
-                edited++
-            } catch (ignored: Exception) {
-                // This Gboard build has no such settings file: the other one is enough.
-            }
-        }
-        check(edited > 0) { "Could not find Gboard's settings XML to add the App keyboard language entry" }
+    finalize {
+        document("AndroidManifest.xml").use { addAppLanguageManifest(it) }
     }
 }
 
 @Suppress("unused")
 val perAppKeyboardLanguagePatch = patch(
     name = "Per-app keyboard language",
-    description = "Adds an \"App keyboard language\" screen to Gboard settings: pick, for each " +
-        "installed app, which of your Gboard languages the keyboard switches to when it opens " +
-        "there (or Default to leave it). Apps set to Default get the previous language back.",
+    description = "Adds an \"App keyboard language\" screen (under \"LW patch\" in Gboard settings): " +
+        "pick, for each installed app, which of your Gboard languages the keyboard switches to " +
+        "when it opens there (or Default to leave it). Apps set to Default get the previous " +
+        "language back.",
     default = false
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
@@ -98,53 +71,11 @@ private fun addAppLanguageManifest(document: Document) {
         .firstOrNull { it.appLangAttr("name") == APP_LANG_ACTIVITY }
         ?: document.createElement("activity").also(application::appendChild)
     activity.setAttributeNS(APP_LANG_ANDROID_NS, "android:name", APP_LANG_ACTIVITY)
-    // Only Gboard's settings open it, through an explicit intent.
+    // Only the LW patch screen opens it, through an explicit intent.
     activity.setAttributeNS(APP_LANG_ANDROID_NS, "android:exported", "false")
     activity.setAttributeNS(
         APP_LANG_ANDROID_NS, "android:theme", "@android:style/Theme.DeviceDefault.DayNight"
     )
-}
-
-private fun addAppLanguageEntry(document: Document, packageName: String) {
-    val root = document.documentElement
-    val everything = root.appLangChildren().flatMap { child ->
-        if (child.tagName == APP_LANG_CATEGORY_TAG) child.appLangChildren() else listOf(child)
-    }
-
-    val patchesEntry = everything.firstOrNull { it.appLangAttr("key") == APP_LANG_PATCHES_ENTRY_KEY }
-    val iconValue = (patchesEntry ?: everything.firstOrNull { it.tagName == APP_LANG_RATE_US_TAG })
-        ?.appLangAttr("icon")
-
-    val entry = everything.firstOrNull { it.appLangAttr("key") == APP_LANG_ENTRY_KEY }
-        ?.takeIf { it.tagName == APP_LANG_HEADER_TAG }
-        ?: document.createElement(APP_LANG_HEADER_TAG)
-    entry.parentNode?.removeChild(entry)
-
-    entry.setAttributeNS(APP_LANG_ANDROID_NS, "android:persistent", "false")
-    entry.setAttributeNS(APP_LANG_ANDROID_NS, "android:title", APP_LANG_ENTRY_TITLE)
-    entry.setAttributeNS(APP_LANG_ANDROID_NS, "android:selectable", "true")
-    entry.setAttributeNS(APP_LANG_ANDROID_NS, "android:key", APP_LANG_ENTRY_KEY)
-    if (!iconValue.isNullOrBlank()) {
-        entry.setAttributeNS(APP_LANG_ANDROID_NS, "android:icon", iconValue)
-    }
-
-    val intent = entry.appLangChildren("intent").firstOrNull()
-        ?: document.createElement("intent").also(entry::appendChild)
-    intent.setAttributeNS(APP_LANG_ANDROID_NS, "android:action", "android.intent.action.MAIN")
-    intent.setAttributeNS(APP_LANG_ANDROID_NS, "android:targetPackage", packageName)
-    intent.setAttributeNS(APP_LANG_ANDROID_NS, "android:targetClass", APP_LANG_ACTIVITY)
-
-    // Right below "Patches" when it is already there, otherwise at the end of the last list.
-    val patchesParent = patchesEntry?.parentNode
-    val lastCategory = root.appLangChildren().lastOrNull { it.tagName == APP_LANG_CATEGORY_TAG }
-    val footer = root.appLangChildren().firstOrNull { it.tagName == APP_LANG_FOOTER_TAG }
-    when {
-        patchesEntry != null && patchesParent != null ->
-            patchesParent.insertBefore(entry, patchesEntry.nextSibling)
-        lastCategory != null -> lastCategory.appendChild(entry)
-        footer != null -> root.insertBefore(entry, footer)
-        else -> root.appendChild(entry)
-    }
 }
 
 private fun Element.appLangAttr(localName: String): String? {
