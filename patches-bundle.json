@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-13T10:00:53",
-  "description": "## [1.10.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.9.0...v1.10.0) (2026-12-13)\n\n### ✨ New Features\n\n* group Gboard patch screens under one LW patch entry ([8173161](https://github.com/richomeless/Gboard-learn-patch/commit/817316160605eb4282b15b22cb1a0b4602b7b7f4))",
-  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.10.0/patches-1.10.0.mpp",
+  "created_at": "2026-12-13T10:41:14",
+  "description": "## [1.10.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.10.0...v1.10.1) (2026-12-13)\n\n### 🐛 Bug Fixes\n\n* LW patch screens match Gboard settings UI, show Learned words, smooth app list ([c8f9a82](https://github.com/richomeless/Gboard-learn-patch/commit/c8f9a827977a6614ca7b9e9a14356b49dfdc4244))",
+  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.10.1/patches-1.10.1.mpp",
   "signature_download_url": "",
-  "version": "1.10.0"
+  "version": "1.10.1"
 }
