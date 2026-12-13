@@ -10,10 +10,12 @@ private const val LIST_ACTIVITY_CLASS = "app.template.extension.learnwords.Learn
 private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
 /**
- * Optional add-on of "Learn typed words": adds the screens to export the learned words to a file,
+ * Add-on of "Learn typed words": adds the screens to export the learned words to a file,
  * import them back, and view them. They are opened from the "LW patch" entry in Gboard's settings
- * (see lwHubResourcePatch), which this patch depends on. It is a separate patch so people who do
- * not want it can leave it unselected in Morphe.
+ * (see lwHubResourcePatch), which this patch depends on.
+ *
+ * It is selected by default: without it the "Learned words" screen is not in the app, and the
+ * "LW patch" screen can only show a hint instead of the words.
  *
  * Only resources are edited (the manifest activities), so nothing here depends on Gboard's
  * obfuscated code.
@@ -22,9 +24,9 @@ private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 val learnedWordsBackupPatch = resourcePatch(
     name = "Learned words backup",
     description = "Adds a \"Learned words\" screen (under \"LW patch\" in Gboard settings) to export " +
-        "the words learned by \"Learn typed words\" to a file and import them back (merged, " +
-        "nothing is lost).",
-    default = false
+        "the words learned by \"Learn typed words\" to a file, import them back (merged, " +
+        "nothing is lost) and view them.",
+    default = true
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
 

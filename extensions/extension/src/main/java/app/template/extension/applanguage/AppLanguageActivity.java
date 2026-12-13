@@ -5,10 +5,15 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -20,6 +25,8 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import app.template.extension.ui.GboardUi;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -29,17 +36,30 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Gboard settings screen "App keyboard language": every app with a launcher icon, and next to it
  * the keyboard language Gboard should switch to in that app (or "Default" to leave it alone). The
  * languages offered are the keyboards enabled in Gboard on this phone.
+ *
+ * Scrolling stays smooth because the icons are not loaded up front: each one is drawn once into a
+ * small bitmap on a background thread, kept in a cache, and rows only ever draw plain bitmaps.
  */
 public class AppLanguageActivity extends Activity {
     private static final class AppItem {
         String pkg;
         String label;
-        Drawable icon;
+        ResolveInfo info;
+    }
+
+    private static final class Holder {
+        ImageView icon;
+        TextView name;
+        TextView pkg;
+        TextView choice;
+        int kind = -1;
     }
 
     private final List<AppItem> allApps = new ArrayList<>();
@@ -47,32 +67,41 @@ public class AppLanguageActivity extends Activity {
     private final List<String> optionTags = new ArrayList<>();
     private final List<String> optionNames = new ArrayList<>();
     private Map<String, String> chosen = new HashMap<>();
+    private final ExecutorService iconPool = Executors.newFixedThreadPool(2);
+    private final Set<String> pendingIcons = new HashSet<>();
+    private LruCache<String, Bitmap> iconCache;
+    private GboardUi ui;
+    private int iconPx;
     private BaseAdapter adapter;
+    private ListView listView;
+    private boolean refreshPosted;
     private TextView status;
     private String query = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ui = GboardUi.begin(this);
         super.onCreate(savedInstanceState);
         setTitle("App keyboard language");
+        ui.configureWindow();
+
+        iconPx = ui.dp(40);
+        iconCache = new LruCache<String, Bitmap>(8 * 1024 * 1024) {
+            @Override
+            protected int sizeOf(String key, Bitmap value) {
+                return value.getByteCount();
+            }
+        };
 
         chosen = AppLanguageStore.read(this);
         loadOptions();
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(8), dp(12), 0);
+        LinearLayout root = ui.root("App keyboard language");
 
-        TextView hint = new TextView(this);
-        hint.setText("Pick the keyboard language Gboard switches to in each app. "
-                + "\"Default\" leaves the keyboard as it is.");
-        hint.setAlpha(0.7f);
-        hint.setPadding(dp(4), dp(4), dp(4), dp(8));
-        root.addView(hint);
+        root.addView(ui.hint("Pick the keyboard language Gboard switches to in each app. "
+                + "\"Default\" leaves the keyboard as it is."), ui.wrapParams(0, 0));
 
-        EditText search = new EditText(this);
-        search.setHint("Search apps");
-        search.setSingleLine(true);
+        EditText search = ui.searchField("Search apps");
         search.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {
@@ -88,27 +117,38 @@ public class AppLanguageActivity extends Activity {
             public void afterTextChanged(Editable s) {
             }
         });
-        root.addView(search);
+        root.addView(search, ui.wrapParams(0, 12));
 
-        status = new TextView(this);
-        status.setText("Loading apps...");
+        status = ui.hint("Loading apps...");
         status.setGravity(Gravity.CENTER);
-        status.setPadding(0, dp(24), 0, dp(24));
-        root.addView(status);
+        status.setPadding(0, ui.dp(24), 0, ui.dp(24));
+        root.addView(status, ui.wrapParams(0, 0));
 
         ListView list = new ListView(this);
+        listView = list;
         adapter = new AppAdapter();
         list.setAdapter(adapter);
+        list.setDivider(new ColorDrawable(Color.TRANSPARENT));
+        list.setDividerHeight(ui.dp(2));
+        list.setSelector(new ColorDrawable(Color.TRANSPARENT));
+        list.setVerticalScrollBarEnabled(false);
+        list.setClipToPadding(false);
+        list.setPadding(0, 0, 0, ui.dp(24));
         list.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < shown.size()) {
                 chooseLanguage(shown.get(position));
             }
         });
-        root.addView(list, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(list, ui.fillParams());
 
         setContentView(root);
         loadApps();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        iconPool.shutdownNow();
     }
 
     private void loadOptions() {
@@ -127,6 +167,7 @@ public class AppLanguageActivity extends Activity {
         return name == null || name.isEmpty() ? tag : name;
     }
 
+    /** Loads only names; icons are loaded lazily, row by row, while the list is shown. */
     private void loadApps() {
         new Thread(() -> {
             List<AppItem> found = new ArrayList<>();
@@ -143,13 +184,16 @@ public class AppLanguageActivity extends Activity {
                     item.pkg = pkg;
                     CharSequence label = info.loadLabel(pm);
                     item.label = label == null ? pkg : label.toString();
-                    item.icon = info.loadIcon(pm);
+                    item.info = info;
                     found.add(item);
                 }
             } catch (Throwable ignored) {
                 // Show whatever was found.
             }
             runOnUiThread(() -> {
+                if (isDestroyed()) {
+                    return;
+                }
                 allApps.clear();
                 allApps.addAll(found);
                 status.setVisibility(View.GONE);
@@ -196,20 +240,22 @@ public class AppLanguageActivity extends Activity {
                 }
             }
         }
-        new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this, ui.dialogTheme())
                 .setTitle(item.label)
-                .setSingleChoiceItems(names, checked, (dialog, which) -> {
+                .setSingleChoiceItems(names, checked, (d, which) -> {
                     if (which == 0) {
                         chosen.remove(item.pkg);
                     } else {
                         chosen.put(item.pkg, optionTags.get(which - 1));
                     }
                     AppLanguageStore.write(this, chosen);
-                    dialog.dismiss();
+                    d.dismiss();
                     applyFilter();
                 })
                 .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .create();
+        dialog.show();
+        ui.styleDialog(dialog);
     }
 
     private String choiceLabel(String pkg) {
@@ -225,9 +271,55 @@ public class AppLanguageActivity extends Activity {
         return languageName(tag);
     }
 
-    private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density);
+    // ---- Icons ----
+
+    private Bitmap renderIcon(AppItem item) {
+        Drawable drawable = item.info.loadIcon(getPackageManager());
+        Bitmap bitmap = Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        drawable.setBounds(0, 0, iconPx, iconPx);
+        drawable.draw(canvas);
+        return bitmap;
     }
+
+    private void requestIcon(final AppItem item) {
+        synchronized (pendingIcons) {
+            if (!pendingIcons.add(item.pkg)) {
+                return; // Already on its way.
+            }
+        }
+        try {
+            iconPool.execute(() -> {
+                try {
+                    iconCache.put(item.pkg, renderIcon(item));
+                } catch (Throwable ignored) {
+                    // Leave the placeholder.
+                }
+                synchronized (pendingIcons) {
+                    pendingIcons.remove(item.pkg);
+                }
+                runOnUiThread(this::scheduleRefresh);
+            });
+        } catch (Throwable ignored) {
+            // The activity is closing.
+        }
+    }
+
+    /** Several icons usually arrive together: refresh the visible rows once, not once per icon. */
+    private void scheduleRefresh() {
+        if (isDestroyed() || refreshPosted) {
+            return;
+        }
+        refreshPosted = true;
+        listView.postDelayed(() -> {
+            refreshPosted = false;
+            if (!isDestroyed()) {
+                adapter.notifyDataSetChanged();
+            }
+        }, 60);
+    }
+
+    // ---- List ----
 
     private final class AppAdapter extends BaseAdapter {
         @Override
@@ -245,49 +337,75 @@ public class AppLanguageActivity extends Activity {
             return position;
         }
 
+        private View createRow(Holder holder) {
+            LinearLayout row = new LinearLayout(AppLanguageActivity.this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(ui.dp(72));
+            row.setPaddingRelative(ui.dp(16), ui.dp(10), ui.dp(20), ui.dp(10));
+
+            holder.icon = new ImageView(AppLanguageActivity.this);
+            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
+                    ui.dp(40), ui.dp(40));
+            iconParams.setMarginEnd(ui.dp(16));
+            row.addView(holder.icon, iconParams);
+
+            LinearLayout texts = new LinearLayout(AppLanguageActivity.this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            holder.name = ui.text("", 16, ui.textPrimary);
+            GboardUi.ellipsize(holder.name);
+            holder.pkg = ui.text("", 12, ui.textSecondary);
+            GboardUi.ellipsize(holder.pkg);
+            texts.addView(holder.name);
+            texts.addView(holder.pkg);
+            row.addView(texts, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            holder.choice = ui.text("", 14, ui.textSecondary);
+            GboardUi.ellipsize(holder.choice);
+            holder.choice.setMaxWidth(ui.dp(140));
+            holder.choice.setPaddingRelative(ui.dp(12), 0, 0, 0);
+            row.addView(holder.choice);
+
+            row.setTag(holder);
+            return row;
+        }
+
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
-            LinearLayout row;
-            if (convertView instanceof LinearLayout) {
-                row = (LinearLayout) convertView;
+            Holder holder;
+            View row;
+            if (convertView != null && convertView.getTag() instanceof Holder) {
+                row = convertView;
+                holder = (Holder) convertView.getTag();
             } else {
-                row = new LinearLayout(AppLanguageActivity.this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(4), dp(10), dp(4), dp(10));
-
-                ImageView icon = new ImageView(AppLanguageActivity.this);
-                row.addView(icon, new LinearLayout.LayoutParams(dp(40), dp(40)));
-
-                LinearLayout texts = new LinearLayout(AppLanguageActivity.this);
-                texts.setOrientation(LinearLayout.VERTICAL);
-                LinearLayout.LayoutParams textParams =
-                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                textParams.leftMargin = dp(12);
-                TextView name = new TextView(AppLanguageActivity.this);
-                name.setTextSize(16);
-                name.setSingleLine(true);
-                TextView pkg = new TextView(AppLanguageActivity.this);
-                pkg.setTextSize(11);
-                pkg.setAlpha(0.55f);
-                pkg.setSingleLine(true);
-                texts.addView(name);
-                texts.addView(pkg);
-                row.addView(texts, textParams);
-
-                TextView choice = new TextView(AppLanguageActivity.this);
-                choice.setTextSize(14);
-                choice.setPadding(dp(8), 0, dp(4), 0);
-                row.addView(choice);
+                holder = new Holder();
+                row = createRow(holder);
             }
+
+            int count = shown.size();
+            int kind = count == 1 ? GboardUi.KIND_SINGLE
+                    : position == 0 ? GboardUi.KIND_TOP
+                    : position == count - 1 ? GboardUi.KIND_BOTTOM : GboardUi.KIND_MIDDLE;
+            if (holder.kind != kind) {
+                row.setBackground(ui.rowBackground(kind));
+                holder.kind = kind;
+            }
+
             AppItem item = shown.get(position);
-            ((ImageView) row.getChildAt(0)).setImageDrawable(item.icon);
-            LinearLayout texts = (LinearLayout) row.getChildAt(1);
-            ((TextView) texts.getChildAt(0)).setText(item.label);
-            ((TextView) texts.getChildAt(1)).setText(item.pkg);
-            TextView choice = (TextView) row.getChildAt(2);
-            choice.setText(choiceLabel(item.pkg));
-            choice.setAlpha(chosen.containsKey(item.pkg) ? 1f : 0.55f);
+            holder.name.setText(item.label);
+            holder.pkg.setText(item.pkg);
+            boolean isChosen = chosen.containsKey(item.pkg);
+            holder.choice.setText(choiceLabel(item.pkg));
+            holder.choice.setTextColor(isChosen ? ui.accent : ui.textSecondary);
+
+            Bitmap cached = iconCache.get(item.pkg);
+            if (cached != null) {
+                holder.icon.setImageBitmap(cached);
+            } else {
+                holder.icon.setImageDrawable(null);
+                requestIcon(item);
+            }
             return row;
         }
     }
