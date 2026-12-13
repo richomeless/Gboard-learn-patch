@@ -1,3 +1,9 @@
+## [1.10.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.9.0...v1.10.0) (2026-12-13)
+
+### ✨ New Features
+
+* group Gboard patch screens under one LW patch entry ([8173161](https://github.com/richomeless/Gboard-learn-patch/commit/817316160605eb4282b15b22cb1a0b4602b7b7f4))
+
 ## [1.9.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.8.0...v1.9.0) (2026-12-13)
 
 ### ✨ New Features
