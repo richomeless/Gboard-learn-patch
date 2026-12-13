@@ -1,3 +1,9 @@
+## [1.10.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.10.0...v1.10.1) (2026-12-13)
+
+### 🐛 Bug Fixes
+
+* LW patch screens match Gboard settings UI, show Learned words, smooth app list ([c8f9a82](https://github.com/richomeless/Gboard-learn-patch/commit/c8f9a827977a6614ca7b9e9a14356b49dfdc4244))
+
 ## [1.10.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.9.0...v1.10.0) (2026-12-13)
 
 ### ✨ New Features

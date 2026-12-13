@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "patches": [
     {
       "name": "Auto unblock microphone",
@@ -58,8 +58,8 @@
     },
     {
       "name": "Learned words backup",
-      "description": "Adds a \"Learned words\" screen (under \"LW patch\" in Gboard settings) to export the words learned by \"Learn typed words\" to a file and import them back (merged, nothing is lost).",
-      "default": false,
+      "description": "Adds a \"Learned words\" screen (under \"LW patch\" in Gboard settings) to export the words learned by \"Learn typed words\" to a file, import them back (merged, nothing is lost) and view them.",
+      "default": true,
       "category": null,
       "compatiblePackages": [
         {
