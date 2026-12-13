@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-13T09:50:00",
-  "description": "## [1.9.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.8.0...v1.9.0) (2026-12-13)\n\n### ✨ New Features\n\n* add per-app keyboard language patch ([c9e08fd](https://github.com/richomeless/Gboard-learn-patch/commit/c9e08fd183d75a217ee83afe9a0d6accc0dc88ae))",
-  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.9.0/patches-1.9.0.mpp",
+  "created_at": "2026-12-13T10:00:53",
+  "description": "## [1.10.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.9.0...v1.10.0) (2026-12-13)\n\n### ✨ New Features\n\n* group Gboard patch screens under one LW patch entry ([8173161](https://github.com/richomeless/Gboard-learn-patch/commit/817316160605eb4282b15b22cb1a0b4602b7b7f4))",
+  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.10.0/patches-1.10.0.mpp",
   "signature_download_url": "",
-  "version": "1.9.0"
+  "version": "1.10.0"
 }
