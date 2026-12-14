@@ -1,3 +1,9 @@
+## [1.12.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.11.0...v1.12.0) (2026-12-14)
+
+### ✨ New Features
+
+* dropdown filter and sort, uniform word cards ([b115ce6](https://github.com/richomeless/Gboard-learn-patch/commit/b115ce65ed5d572eacbdb350b75d337bcc3c80ba))
+
 ## [1.11.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.10.2...v1.11.0) (2026-12-14)
 
 ### ✨ New Features
