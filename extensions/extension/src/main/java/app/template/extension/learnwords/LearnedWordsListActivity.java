@@ -2,6 +2,8 @@ package app.template.extension.learnwords;
 
 import android.app.Activity;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -9,14 +11,16 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.GridView;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import java.text.Collator;
@@ -31,7 +35,7 @@ import app.template.extension.ui.GboardUi;
 
 /**
  * Shows the words Gboard learned as a grid of small cards (the word and how many times it was
- * used), with a search box, a language filter (All / Arabic / English) and a sort option
+ * used), with a search box, a language dropdown (All / Arabic / English) and a sort dropdown
  * (most used / newest / A-Z). Opened from the "Learned words" screen. Display only: the learned
  * words themselves are never changed here.
  */
@@ -39,6 +43,11 @@ public final class LearnedWordsListActivity extends Activity {
     /** Preferred width of one card; the grid fits as many as the screen allows (3 or 4 on a phone). */
     private static final int CELL_WIDTH_DP = 84;
     private static final int CELL_GAP_DP = 8;
+    /** Every card has the same height, so long words never make a card taller than the others. */
+    private static final int CARD_HEIGHT_DP = 64;
+    private static final int WORD_HEIGHT_DP = 24;
+    private static final int WORD_MAX_SP = 16;
+    private static final int WORD_MIN_SP = 10;
     private static final String LOADING = "Loading...";
 
     private static final int LANG_OTHER = 0;
@@ -62,10 +71,12 @@ public final class LearnedWordsListActivity extends Activity {
     private TextView countView;
     private EditText searchView;
     private GridView grid;
-    private TextView[] filterChips;
-    private TextView[] sortChips;
+    private TextView languagePill;
+    private TextView sortPill;
+    private PopupWindow menu;
     private final WordAdapter adapter = new WordAdapter();
 
+    private int filterPosition = 0;
     private int languageFilter = FILTER_ALL;
     private int sortMode = SORT_USED;
 
@@ -89,6 +100,9 @@ public final class LearnedWordsListActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (menu != null) {
+            menu.dismiss();
+        }
         io.shutdown();
     }
 
@@ -122,21 +136,7 @@ public final class LearnedWordsListActivity extends Activity {
         });
         root.addView(searchView, ui.wrapParams(0, 10));
 
-        filterChips = addChipRow(root, FILTER_LABELS, 0, position -> {
-            languageFilter = FILTER_VALUES[position];
-            styleChips(filterChips, position);
-            applyFilter();
-            grid.setSelection(0);
-        });
-        styleChips(filterChips, 0);
-
-        sortChips = addChipRow(root, SORT_LABELS, 0, position -> {
-            sortMode = position;
-            styleChips(sortChips, position);
-            applyFilter();
-            grid.setSelection(0);
-        });
-        styleChips(sortChips, 0);
+        root.addView(buildDropdownRow(), ui.wrapParams(0, 12));
 
         grid = new GridView(this);
         grid.setAdapter(adapter);
@@ -153,39 +153,91 @@ public final class LearnedWordsListActivity extends Activity {
         return root;
     }
 
-    /** A row of rounded chips; exactly one is selected at a time. */
-    private TextView[] addChipRow(LinearLayout root, String[] labels, int topDp, Picker picker) {
+    /** Two dropdown fields side by side: sort on the left, language on the right. */
+    private View buildDropdownRow() {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        TextView[] chips = new TextView[labels.length];
-        for (int i = 0; i < labels.length; i++) {
-            final int position = i;
-            TextView chip = ui.text(labels[i], 14, ui.textPrimary);
-            chip.setGravity(Gravity.CENTER);
-            chip.setSingleLine(true);
-            chip.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
-            chip.setClickable(true);
-            chip.setOnClickListener(v -> picker.pick(position));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.setMarginEnd(ui.dp(8));
-            row.addView(chip, params);
-            chips[i] = chip;
-        }
-        HorizontalScrollView scroll = new HorizontalScrollView(this);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.addView(row, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(scroll, ui.wrapParams(topDp, 10));
-        return chips;
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+
+        sortPill = newPill();
+        languagePill = newPill();
+
+        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        left.setMarginEnd(ui.dp(CELL_GAP_DP));
+        row.addView(sortPill, left);
+        row.addView(languagePill, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        sortPill.setOnClickListener(v -> showMenu(sortPill, SORT_LABELS, sortMode, position -> {
+            sortMode = position;
+            updatePills();
+            applyFilter();
+            grid.setSelection(0);
+        }));
+        languagePill.setOnClickListener(v -> showMenu(languagePill, FILTER_LABELS, filterPosition,
+                position -> {
+                    filterPosition = position;
+                    languageFilter = FILTER_VALUES[position];
+                    updatePills();
+                    applyFilter();
+                    grid.setSelection(0);
+                }));
+        updatePills();
+        return row;
     }
 
-    private void styleChips(TextView[] chips, int selected) {
-        for (int i = 0; i < chips.length; i++) {
-            boolean on = i == selected;
-            chips[i].setBackground(ui.shape(on ? ui.accent : ui.card, ui.dp(20)));
-            chips[i].setTextColor(on ? ui.background : ui.textPrimary);
+    private TextView newPill() {
+        TextView pill = ui.text("", 14, ui.textPrimary);
+        pill.setGravity(Gravity.CENTER);
+        pill.setSingleLine(true);
+        pill.setEllipsize(TextUtils.TruncateAt.END);
+        pill.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
+        pill.setBackground(ui.shape(ui.card, ui.dp(20)));
+        pill.setClickable(true);
+        return pill;
+    }
+
+    private void updatePills() {
+        sortPill.setText("Sort: " + SORT_LABELS[sortMode] + "  \u25BE");
+        languagePill.setText("Language: " + FILTER_LABELS[filterPosition] + "  \u25BE");
+    }
+
+    /** Drops a small list of options down from the field; the chosen option is highlighted. */
+    private void showMenu(View anchor, String[] labels, int selected, Picker picker) {
+        if (menu != null) {
+            menu.dismiss();
         }
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(ui.card);
+        background.setCornerRadius(ui.dp(16));
+        background.setStroke(ui.dp(1), (ui.textSecondary & 0x00FFFFFF) | 0x55000000);
+        list.setBackground(background);
+        list.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+
+        final PopupWindow popup = new PopupWindow(list, anchor.getWidth(),
+                ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setBackgroundDrawable(new ColorDrawable(0x00000000));
+        popup.setOutsideTouchable(true);
+        popup.setElevation(ui.dp(8));
+        for (int i = 0; i < labels.length; i++) {
+            final int position = i;
+            TextView item = ui.text(labels[i], 15, i == selected ? ui.accent : ui.textPrimary);
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
+            item.setClickable(true);
+            item.setOnClickListener(v -> {
+                popup.dismiss();
+                picker.pick(position);
+            });
+            list.addView(item, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        menu = popup;
+        popup.showAsDropDown(anchor, 0, ui.dp(6));
     }
 
     // ---- Data ----
@@ -357,16 +409,23 @@ public final class LearnedWordsListActivity extends Activity {
                 LinearLayout box = new LinearLayout(LearnedWordsListActivity.this);
                 box.setOrientation(LinearLayout.VERTICAL);
                 box.setGravity(Gravity.CENTER);
-                box.setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(12));
+                box.setPadding(ui.dp(6), ui.dp(8), ui.dp(6), ui.dp(8));
                 box.setBackground(ui.shape(ui.card, ui.dp(16)));
+                box.setLayoutParams(new AbsListView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(CARD_HEIGHT_DP)));
 
-                TextView word = ui.text("", 16, ui.textPrimary);
+                // One line only: long words shrink (down to WORD_MIN_SP) instead of wrapping.
+                TextView word = ui.text("", WORD_MAX_SP, ui.textPrimary);
                 word.setGravity(Gravity.CENTER);
-                word.setMaxLines(2);
+                word.setMaxLines(1);
                 word.setEllipsize(TextUtils.TruncateAt.END);
                 word.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+                if (Build.VERSION.SDK_INT >= 26) {
+                    word.setAutoSizeTextTypeUniformWithConfiguration(
+                            WORD_MIN_SP, WORD_MAX_SP, 1, TypedValue.COMPLEX_UNIT_SP);
+                }
                 box.addView(word, new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                        ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(WORD_HEIGHT_DP)));
 
                 TextView times = ui.text("", 12, ui.textSecondary);
                 times.setGravity(Gravity.CENTER);
