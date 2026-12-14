@@ -1,3 +1,9 @@
+## [1.11.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.10.2...v1.11.0) (2026-12-14)
+
+### ✨ New Features
+
+* language filter and sort options in learned words list ([6f12b6a](https://github.com/richomeless/Gboard-learn-patch/commit/6f12b6ac2c44be5993e102a45498475c2b503df7))
+
 ## [1.10.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.10.1...v1.10.2) (2026-12-13)
 
 ### 🐛 Bug Fixes
