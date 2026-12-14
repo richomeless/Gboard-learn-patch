@@ -15,10 +15,13 @@ import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.GridView;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -27,9 +30,10 @@ import java.util.concurrent.Executors;
 import app.template.extension.ui.GboardUi;
 
 /**
- * Shows the words Gboard learned as a grid of small cards (3 to 4 per row on a phone, the word and
- * how many times it was used), most used first, with a search box. Opened from the "Learned words"
- * screen. Display only: the learned words themselves are never changed here.
+ * Shows the words Gboard learned as a grid of small cards (the word and how many times it was
+ * used), with a search box, a language filter (All / Arabic / English) and a sort option
+ * (most used / newest / A-Z). Opened from the "Learned words" screen. Display only: the learned
+ * words themselves are never changed here.
  */
 public final class LearnedWordsListActivity extends Activity {
     /** Preferred width of one card; the grid fits as many as the screen allows (3 or 4 on a phone). */
@@ -37,16 +41,38 @@ public final class LearnedWordsListActivity extends Activity {
     private static final int CELL_GAP_DP = 8;
     private static final String LOADING = "Loading...";
 
+    private static final int LANG_OTHER = 0;
+    private static final int LANG_AR = 1;
+    private static final int LANG_EN = 2;
+    /** Filter value that shows every language. */
+    private static final int FILTER_ALL = -1;
+
+    private static final int SORT_USED = 0;
+    private static final int SORT_NEWEST = 1;
+    private static final int SORT_AZ = 2;
+
+    private static final String[] FILTER_LABELS = {"All", "Arabic", "English"};
+    private static final int[] FILTER_VALUES = {FILTER_ALL, LANG_AR, LANG_EN};
+    private static final String[] SORT_LABELS = {"Most used", "Newest", "A-Z"};
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     private GboardUi ui;
     private TextView countView;
     private EditText searchView;
+    private GridView grid;
+    private TextView[] filterChips;
+    private TextView[] sortChips;
     private final WordAdapter adapter = new WordAdapter();
+
+    private int languageFilter = FILTER_ALL;
+    private int sortMode = SORT_USED;
 
     private List<String> words = new ArrayList<>();
     private List<Integer> counts = new ArrayList<>();
+    private List<Long> firsts = new ArrayList<>();
+    private List<Integer> langs = new ArrayList<>();
     private List<String> keys = new ArrayList<>();
     private List<String> lower = new ArrayList<>();
 
@@ -67,6 +93,10 @@ public final class LearnedWordsListActivity extends Activity {
     }
 
     // ---- UI ----
+
+    private interface Picker {
+        void pick(int position);
+    }
 
     private View buildContent() {
         LinearLayout root = ui.root("Learned words list");
@@ -90,9 +120,25 @@ public final class LearnedWordsListActivity extends Activity {
                 applyFilter();
             }
         });
-        root.addView(searchView, ui.wrapParams(0, 12));
+        root.addView(searchView, ui.wrapParams(0, 10));
 
-        GridView grid = new GridView(this);
+        filterChips = addChipRow(root, FILTER_LABELS, 0, position -> {
+            languageFilter = FILTER_VALUES[position];
+            styleChips(filterChips, position);
+            applyFilter();
+            grid.setSelection(0);
+        });
+        styleChips(filterChips, 0);
+
+        sortChips = addChipRow(root, SORT_LABELS, 0, position -> {
+            sortMode = position;
+            styleChips(sortChips, position);
+            applyFilter();
+            grid.setSelection(0);
+        });
+        styleChips(sortChips, 0);
+
+        grid = new GridView(this);
         grid.setAdapter(adapter);
         grid.setNumColumns(GridView.AUTO_FIT);
         grid.setColumnWidth(ui.dp(CELL_WIDTH_DP));
@@ -107,12 +153,64 @@ public final class LearnedWordsListActivity extends Activity {
         return root;
     }
 
+    /** A row of rounded chips; exactly one is selected at a time. */
+    private TextView[] addChipRow(LinearLayout root, String[] labels, int topDp, Picker picker) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        TextView[] chips = new TextView[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            final int position = i;
+            TextView chip = ui.text(labels[i], 14, ui.textPrimary);
+            chip.setGravity(Gravity.CENTER);
+            chip.setSingleLine(true);
+            chip.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
+            chip.setClickable(true);
+            chip.setOnClickListener(v -> picker.pick(position));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(ui.dp(8));
+            row.addView(chip, params);
+            chips[i] = chip;
+        }
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(row, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, ui.wrapParams(topDp, 10));
+        return chips;
+    }
+
+    private void styleChips(TextView[] chips, int selected) {
+        for (int i = 0; i < chips.length; i++) {
+            boolean on = i == selected;
+            chips[i].setBackground(ui.shape(on ? ui.accent : ui.card, ui.dp(20)));
+            chips[i].setTextColor(on ? ui.background : ui.textPrimary);
+        }
+    }
+
     // ---- Data ----
+
+    /** Arabic if it has an Arabic letter, English if it has a Latin letter, otherwise other. */
+    private static int languageOf(String word) {
+        if (WordText.hasArabic(word)) {
+            return LANG_AR;
+        }
+        for (int i = 0; i < word.length(); ) {
+            int cp = word.codePointAt(i);
+            if (Character.isLetter(cp) && Character.UnicodeScript.of(cp) == Character.UnicodeScript.LATIN) {
+                return LANG_EN;
+            }
+            i += Character.charCount(cp);
+        }
+        return LANG_OTHER;
+    }
 
     private void load() {
         io.execute(() -> {
             final List<String> loaded = new ArrayList<>();
             final List<Integer> loadedCounts = new ArrayList<>();
+            final List<Long> loadedFirsts = new ArrayList<>();
+            final List<Integer> loadedLangs = new ArrayList<>();
             final List<String> loadedKeys = new ArrayList<>();
             final List<String> loadedLower = new ArrayList<>();
             String error = null;
@@ -122,6 +220,8 @@ public final class LearnedWordsListActivity extends Activity {
                         String word = (String) row[0];
                         loaded.add(word);
                         loadedCounts.add((Integer) row[1]);
+                        loadedFirsts.add(row.length > 2 && row[2] instanceof Long ? (Long) row[2] : 0L);
+                        loadedLangs.add(languageOf(word));
                         loadedKeys.add(WordText.key(word));
                         loadedLower.add(word.toLowerCase(Locale.ROOT));
                     }
@@ -138,6 +238,8 @@ public final class LearnedWordsListActivity extends Activity {
                 }
                 words = loaded;
                 counts = loadedCounts;
+                firsts = loadedFirsts;
+                langs = loadedLangs;
                 keys = loadedKeys;
                 lower = loadedLower;
                 if (failure != null) {
@@ -150,27 +252,63 @@ public final class LearnedWordsListActivity extends Activity {
 
     private void applyFilter() {
         String query = searchView.getText().toString().trim();
+        String queryKey = WordText.key(query);
+        String queryLower = query.toLowerCase(Locale.ROOT);
         List<Integer> shown = new ArrayList<>();
-        if (query.isEmpty()) {
-            for (int i = 0; i < words.size(); i++) {
-                shown.add(i);
+        int inLanguage = 0;
+        for (int i = 0; i < words.size(); i++) {
+            if (languageFilter != FILTER_ALL && langs.get(i) != languageFilter) {
+                continue;
             }
-        } else {
-            String queryKey = WordText.key(query);
-            String queryLower = query.toLowerCase(Locale.ROOT);
-            for (int i = 0; i < words.size(); i++) {
+            inLanguage++;
+            if (!query.isEmpty()) {
                 boolean hit = lower.get(i).contains(queryLower)
                         || (!queryKey.isEmpty() && keys.get(i).contains(queryKey));
-                if (hit) {
-                    shown.add(i);
+                if (!hit) {
+                    continue;
                 }
             }
+            shown.add(i);
         }
+        sort(shown);
         adapter.set(shown);
+
         if (!words.isEmpty() || countView.getText().toString().equals(LOADING)) {
-            countView.setText(query.isEmpty()
-                    ? words.size() + " learned words, most used first"
-                    : shown.size() + " of " + words.size() + " words");
+            String language = languageFilter == LANG_AR ? "Arabic "
+                    : languageFilter == LANG_EN ? "English " : "";
+            if (query.isEmpty()) {
+                String order = sortMode == SORT_NEWEST ? "newest first"
+                        : sortMode == SORT_AZ ? "A-Z" : "most used first";
+                countView.setText(shown.size() + " " + language + "learned words, " + order);
+            } else {
+                countView.setText(shown.size() + " of " + inLanguage + " " + language + "words");
+            }
+        }
+    }
+
+    /** Orders the indexes. The stored order is already most used first. */
+    private void sort(List<Integer> shown) {
+        if (sortMode == SORT_NEWEST) {
+            Collections.sort(shown, (a, b) -> {
+                int c = Long.compare(firsts.get(b), firsts.get(a));
+                return c != 0 ? c : Integer.compare(a, b);
+            });
+        } else if (sortMode == SORT_AZ) {
+            final Collator arabic = Collator.getInstance(Locale.forLanguageTag("ar"));
+            final Collator latin = Collator.getInstance(Locale.ENGLISH);
+            Collections.sort(shown, (a, b) -> {
+                boolean arA = langs.get(a) == LANG_AR;
+                boolean arB = langs.get(b) == LANG_AR;
+                int c;
+                if (arA != arB) {
+                    c = arA ? -1 : 1; // Arabic words first, then the rest
+                } else if (arA) {
+                    c = arabic.compare(keys.get(a), keys.get(b));
+                } else {
+                    c = latin.compare(lower.get(a), lower.get(b));
+                }
+                return c != 0 ? c : Integer.compare(a, b);
+            });
         }
     }
 
