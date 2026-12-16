@@ -1,3 +1,9 @@
+## [1.12.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.12.1...v1.12.2) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* **mic:** reopen dropped keyboard faster, retry once if the first ask is swallowed ([d7b7a22](https://github.com/richomeless/Gboard-learn-patch/commit/d7b7a22e0ca2311fd2443bf84e1f6b2e91afb460))
+
 ## [1.12.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.12.0...v1.12.1) (2026-12-16)
 
 ### 🐛 Bug Fixes
