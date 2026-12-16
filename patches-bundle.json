@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-16T08:49:30",
-  "description": "## [1.12.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.12.0...v1.12.1) (2026-12-16)\n\n### 🐛 Bug Fixes\n\n* **mic:** reopen keyboard after aborted Rambler session drops it, log window events ([b9f4177](https://github.com/richomeless/Gboard-learn-patch/commit/b9f4177280e5763e25e0a131b2939561c7ab8b81))",
-  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.12.1/patches-1.12.1.mpp",
+  "created_at": "2026-12-16T15:20:16",
+  "description": "## [1.12.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.12.1...v1.12.2) (2026-12-16)\n\n### 🐛 Bug Fixes\n\n* **mic:** reopen dropped keyboard faster, retry once if the first ask is swallowed ([d7b7a22](https://github.com/richomeless/Gboard-learn-patch/commit/d7b7a22e0ca2311fd2443bf84e1f6b2e91afb460))",
+  "download_url": "https://github.com/richomeless/Gboard-learn-patch/releases/download/v1.12.2/patches-1.12.2.mpp",
   "signature_download_url": "",
-  "version": "1.12.1"
+  "version": "1.12.2"
 }
