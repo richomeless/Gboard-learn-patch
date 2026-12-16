@@ -84,8 +84,10 @@ public final class MicUnblockRuntime {
     private static final long RECOVERY_MAX_VOICE_AGE_MS = 2_000L;
     /** ...and only when the keyboard window hides this soon after that abort. */
     private static final long RECOVERY_WINDOW_MS = 2_000L;
-    /** Let the hide settle before asking the keyboard to show itself again. */
-    private static final long RECOVERY_DELAY_MS = 350L;
+    /** Let the hide settle briefly before asking the keyboard to show itself again. */
+    private static final long RECOVERY_DELAY_MS = 150L;
+    /** If the first requestShowSelf was swallowed by the hide, ask once more after this. */
+    private static final long RECOVERY_RETRY_MS = 450L;
 
     private static final long TICK_MS = 1_000L;
     private static final long TICK_SLOW_MS = 10_000L;
@@ -253,28 +255,44 @@ public final class MicUnblockRuntime {
             recoveredAbortAt = lastAbortAt;
             rec("recovery: keyboard dropped right after an aborted voice session, "
                     + "asking it to show itself again");
-            MAIN.postDelayed(() -> {
-                try {
-                    if (windowVisible) {
-                        rec("recovery: keyboard already back, nothing to do");
-                        return;
-                    }
-                    InputMethodService ime = service.get();
-                    if (ime == null) {
-                        rec("recovery: no input service reference, cannot reopen");
-                        return;
-                    }
-                    recoveryFiredAt = SystemClock.elapsedRealtime();
-                    ime.requestShowSelf(0);
-                    rec("recovery: requestShowSelf sent");
-                } catch (Throwable t) {
-                    rec("recovery: requestShowSelf failed: " + t);
-                    Log.w(TAG, "recovery failed", t);
-                }
-            }, RECOVERY_DELAY_MS);
+            scheduleRecovery(1, RECOVERY_DELAY_MS);
         } catch (Throwable t) {
             Log.w(TAG, "onWindowHidden failed", t);
         }
+    }
+
+    /**
+     * Ask the keyboard to show itself again. The first ask goes out quickly so the drop is a
+     * short flicker; if the system swallows it while the hide is still settling, one retry
+     * follows. Never more than two asks per aborted session.
+     */
+    private static void scheduleRecovery(int attempt, long delayMs) {
+        MAIN.postDelayed(() -> {
+            try {
+                if (windowVisible) {
+                    if (attempt == 1) {
+                        rec("recovery: keyboard already back, nothing to do");
+                    }
+                    return;
+                }
+                InputMethodService ime = service.get();
+                if (ime == null) {
+                    rec("recovery: no input service reference, cannot reopen");
+                    return;
+                }
+                if (recoveryFiredAt == 0L) {
+                    recoveryFiredAt = SystemClock.elapsedRealtime();
+                }
+                ime.requestShowSelf(0);
+                rec("recovery: requestShowSelf sent (attempt " + attempt + ")");
+                if (attempt == 1) {
+                    scheduleRecovery(2, RECOVERY_RETRY_MS);
+                }
+            } catch (Throwable t) {
+                rec("recovery: requestShowSelf failed: " + t);
+                Log.w(TAG, "recovery failed", t);
+            }
+        }, delayMs);
     }
 
     private static String orientationName() {
