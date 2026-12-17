@@ -1,3 +1,9 @@
+## [1.12.3](https://github.com/richomeless/Gboard-learn-patch/compare/v1.12.2...v1.12.3) (2026-12-17)
+
+### 🐛 Bug Fixes
+
+* **mic:** keep microphone unblocked 90s after a Rambler session so re-presses do not toggle it mid-start ([9a8b7fc](https://github.com/richomeless/Gboard-learn-patch/commit/9a8b7fc1593a74121fe6f651700b18e0775d6268))
+
 ## [1.12.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.12.1...v1.12.2) (2026-12-16)
 
 ### 🐛 Bug Fixes
