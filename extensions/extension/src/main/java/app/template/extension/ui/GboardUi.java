@@ -329,6 +329,8 @@ public final class GboardUi {
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         scroll.setVerticalScrollBarEnabled(true);
+        // Like Gboard's own settings: the scroll thumb hugs the screen edge, not the padding.
+        scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
         scroll.addView(wrapper, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         scroll.setOnScrollChangeListener((v, scrollX, scrollY, oldX, oldY) -> onScrolled(scrollY));
@@ -355,6 +357,8 @@ public final class GboardUi {
         list.setPadding(dp(16), 0, dp(16), 0);
         list.setClipToPadding(false);
         list.setVerticalScrollBarEnabled(true);
+        // Outside the 16dp side padding, on the screen edge like Gboard's own lists.
+        list.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
         list.setHeaderDividersEnabled(false);
         list.setFooterDividersEnabled(false);
         list.setDivider(new ColorDrawable(Color.TRANSPARENT));
