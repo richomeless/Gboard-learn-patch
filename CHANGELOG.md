@@ -1,3 +1,9 @@
+## [1.14.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.14.0...v1.14.1) (2026-12-18)
+
+### 🐛 Bug Fixes
+
+* **ui:** match patch settings screens to original Gboard ([5f28922](https://github.com/richomeless/Gboard-learn-patch/commit/5f28922e1468f687870dd35c417c64508f22ec39))
+
 ## [1.14.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.13.0...v1.14.0) (2026-12-18)
 
 ### ✨ New Features
