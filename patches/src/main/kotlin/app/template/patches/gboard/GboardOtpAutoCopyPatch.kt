@@ -28,9 +28,9 @@ val otpAutoCopyPatch = resourcePatch(
     name = "OTP auto copy",
     description = "Adds an \"OTP auto copy\" screen (under \"LW patch\" in Gboard settings): pick the " +
         "apps whose notifications Gboard watches, and it copies the verification code to the " +
-        "clipboard (marked sensitive, cleared after a minute). Years, birth dates, addresses, " +
-        "order numbers and amounts are not mistaken for codes. Gboard needs notification access.",
-    default = false
+        "clipboard as plain text, shown normally. Years, birth dates, addresses, order numbers " +
+        "and amounts are not mistaken for codes. Gboard needs notification access.",
+    default = true
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
 
