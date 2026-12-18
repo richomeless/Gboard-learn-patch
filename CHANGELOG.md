@@ -1,3 +1,9 @@
+## [1.14.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.14.1...v1.14.2) (2026-12-18)
+
+### 🐛 Bug Fixes
+
+* **ui:** put the scroll thumb on the screen edge like Gboard ([f35c90c](https://github.com/richomeless/Gboard-learn-patch/commit/f35c90c4b60d8c3b7680f6636e4bfce9c6538af8))
+
 ## [1.14.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.14.0...v1.14.1) (2026-12-18)
 
 ### 🐛 Bug Fixes
