@@ -1,3 +1,9 @@
+## [1.13.0](https://github.com/richomeless/Gboard-learn-patch/compare/v1.12.3...v1.13.0) (2026-12-18)
+
+### ✨ New Features
+
+* add OTP auto copy patch ([5b3c704](https://github.com/richomeless/Gboard-learn-patch/commit/5b3c70428575b7fa7787a66bc388e283d6486478))
+
 ## [1.12.3](https://github.com/richomeless/Gboard-learn-patch/compare/v1.12.2...v1.12.3) (2026-12-17)
 
 ### 🐛 Bug Fixes
