@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "patches": [
     {
       "name": "Auto unblock microphone",
@@ -85,8 +85,8 @@
     },
     {
       "name": "OTP auto copy",
-      "description": "Adds an \"OTP auto copy\" screen (under \"LW patch\" in Gboard settings): pick the apps whose notifications Gboard watches, and it copies the verification code to the clipboard (marked sensitive, cleared after a minute). Years, birth dates, addresses, order numbers and amounts are not mistaken for codes. Gboard needs notification access.",
-      "default": false,
+      "description": "Adds an \"OTP auto copy\" screen (under \"LW patch\" in Gboard settings): pick the apps whose notifications Gboard watches, and it copies the verification code to the clipboard as plain text, shown normally. Years, birth dates, addresses, order numbers and amounts are not mistaken for codes. Gboard needs notification access.",
+      "default": true,
       "category": null,
       "compatiblePackages": [
         {
