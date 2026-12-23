@@ -135,14 +135,9 @@ public final class ArabicDigitsRuntime {
                 longPress = actionDef;
             }
         }
-        if (longPress == null) {
-            return null;
-        }
-        List<?> longDatas = (List<?>) field(longPress, "d");
-        if (longDatas.isEmpty()) {
-            return null;
-        }
-        String longFirst = keyDataText(longDatas.get(0));
+        List<?> longDatas = longPress == null
+                ? java.util.Collections.emptyList() : (List<?>) field(longPress, "d");
+        String longFirst = longDatas.isEmpty() ? null : keyDataText(longDatas.get(0));
         String pressText = null;
         if (press != null) {
             List<?> pressDatas = (List<?>) field(press, "d");
@@ -155,10 +150,12 @@ public final class ArabicDigitsRuntime {
                 && westernOf(pressText).equals(longFirst);
         boolean letterKey = isArabicIndicDigit(longFirst) && longDatas.size() > 1
                 && westernOf(longFirst).equals(keyDataText(longDatas.get(1)));
+        // The symbols key has no long press; its "٣٢١؟" text sits in the labels or in one of
+        // the two string fields, so check all three before giving up on this key.
         List<?> labels = (List<?>) field(def, "g");
-        boolean symbolsKey = false;
+        boolean symbolsKey = isSymbolsText(field(def, "k")) || isSymbolsText(field(def, "l"));
         for (Object label : labels) {
-            if (label != null && label.toString().contains("٣٢١؟")) {
+            if (isSymbolsText(label)) {
                 symbolsKey = true;
                 break;
             }
@@ -214,7 +211,8 @@ public final class ArabicDigitsRuntime {
                 field(def, "d"), field(def, "e"),
                 immutableCopy(newActionDefs), immutableCopy(newLabels),
                 field(def, "h"), field(def, "i"), field(def, "j"),
-                field(def, "k"), field(def, "l"), field(def, "m"), field(def, "n"),
+                westernSymbols(field(def, "k")), westernSymbols(field(def, "l")),
+                field(def, "m"), field(def, "n"),
                 field(def, "o"), field(def, "p"), field(def, "q"),
                 field(def, "r"), field(def, "s"), field(def, "t"),
                 field(def, "u"), field(def, "v"), field(def, "w"));
@@ -260,6 +258,14 @@ public final class ArabicDigitsRuntime {
     private static String keyDataText(Object keyData) throws Exception {
         Object data = field(keyData, "e");
         return data instanceof String ? (String) data : null;
+    }
+
+    private static boolean isSymbolsText(Object text) {
+        return text != null && text.toString().contains("٣٢١؟");
+    }
+
+    private static Object westernSymbols(Object text) {
+        return isSymbolsText(text) ? text.toString().replace("٣٢١؟", "؟123") : text;
     }
 
     private static boolean isArabicIndicDigit(String text) {
