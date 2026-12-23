@@ -1,3 +1,9 @@
+## [1.15.0-dev.4](https://github.com/richomeless/Gboard-learn-patch/compare/v1.15.0-dev.3...v1.15.0-dev.4) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* western digits on the symbols key label too ([b302bb2](https://github.com/richomeless/Gboard-learn-patch/commit/b302bb24712710f7abfc0bceb22693eae7309250))
+
 ## [1.15.0-dev.3](https://github.com/richomeless/Gboard-learn-patch/compare/v1.15.0-dev.2...v1.15.0-dev.3) (2026-12-23)
 
 ### 🐛 Bug Fixes
