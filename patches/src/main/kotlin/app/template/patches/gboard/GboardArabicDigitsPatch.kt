@@ -56,7 +56,9 @@ val englishDigitsOnArabicKeyboardPatch = patch(
             0,
             "invoke-static {p0, p1}, $DIGITS_CLASS;->onBind(" +
                 "Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;\n" +
-                "move-result-object p1"
+                "move-result-object p1\n" +
+                "check-cast p1, " +
+                "Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;"
         )
     }
 }
