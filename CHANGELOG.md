@@ -1,3 +1,9 @@
+## [1.15.0-dev.3](https://github.com/richomeless/Gboard-learn-patch/compare/v1.15.0-dev.2...v1.15.0-dev.3) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* hook setSoftKeyDef so digit keys actually swap, add 123 icon ([eab810f](https://github.com/richomeless/Gboard-learn-patch/commit/eab810f577f17afb25a30765a1c8a4128f8545a4))
+
 ## [1.15.0-dev.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.15.0-dev.1...v1.15.0-dev.2) (2026-12-23)
 
 ### 🐛 Bug Fixes
