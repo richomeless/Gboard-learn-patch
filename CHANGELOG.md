@@ -1,3 +1,9 @@
+## [1.15.0-dev.2](https://github.com/richomeless/Gboard-learn-patch/compare/v1.15.0-dev.1...v1.15.0-dev.2) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* cast swapped key definition back to SoftKeyDef so the keyboard loads ([8d44a63](https://github.com/richomeless/Gboard-learn-patch/commit/8d44a63d3c0e290c1e6192dd96ef2d651d532916))
+
 ## [1.15.0-dev.1](https://github.com/richomeless/Gboard-learn-patch/compare/v1.14.2...v1.15.0-dev.1) (2026-12-23)
 
 ### ✨ New Features
