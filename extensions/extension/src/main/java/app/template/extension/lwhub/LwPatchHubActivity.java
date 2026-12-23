@@ -69,7 +69,7 @@ public class LwPatchHubActivity extends Activity {
             rows++;
         }
         if (hasDigitsPatch()) {
-            LinearLayout row = ui.row(GboardUi.ICON_NONE, "English digits on Arabic keyboard",
+            LinearLayout row = ui.row(GboardUi.ICON_DIGITS, "English digits on Arabic keyboard",
                     "Arabic keys show and type 123, with ١٢٣ on long press");
             GboardUi.M3Switch toggle = ui.switchView(ArabicDigitsRuntime.isEnabled(this));
             row.addView(toggle);

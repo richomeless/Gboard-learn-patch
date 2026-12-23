@@ -12,17 +12,20 @@ private const val DIGITS_META_NAME = "lw_arabic_digits"
 private const val DIGITS_ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
 /*
- * Gboard 18.8.3: SoftKeyView.c(SoftKeyDef) binds a key definition to its view (it forwards to
- * s(def, 0)). The class and SoftKeyDef keep their real names; only the method name is obfuscated,
- * so this patch is pinned to that version like the others. The runtime swaps the Arabic-Indic /
- * Western digit pair of the definition before it is bound, and returns the original definition
- * untouched for every other key or when the setting is off.
+ * Gboard 18.8.3: SoftKeyView.s(SoftKeyDef, long) is setSoftKeyDef (its trace section says so),
+ * the bind every keyboard key goes through. The class and SoftKeyDef keep their real names; only
+ * the method name is obfuscated, so this patch is pinned to that version like the others. The
+ * runtime swaps the Arabic-Indic / Western digit pair of the definition before it is bound, and
+ * returns the original definition untouched for every other key or when the setting is off.
  */
 private object SoftKeyBindFingerprint : Fingerprint(
     definingClass = "Lcom/google/android/libraries/inputmethod/widgets/SoftKeyView;",
-    name = "c",
-    returnType = "V",
-    parameters = listOf("Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;"),
+    name = "s",
+    returnType = "Z",
+    parameters = listOf(
+        "Lcom/google/android/libraries/inputmethod/metadata/SoftKeyDef;",
+        "J",
+    ),
 )
 
 /**
