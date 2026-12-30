@@ -37,6 +37,7 @@ public final class LearnWordsRuntime {
     private static WeakReference<FrameLayout> host = new WeakReference<>(null);
     private static boolean fieldAllowed;
     private static boolean refreshQueued;
+    private static int lastSelectionStart = -1;
 
     private static final Runnable REFRESH = () -> {
         refreshQueued = false;
@@ -60,6 +61,7 @@ public final class LearnWordsRuntime {
             InputMethodService ime = (InputMethodService) receiver;
             service = new WeakReference<>(ime);
             host = new WeakReference<>(null);
+            lastSelectionStart = -1;
             fieldAllowed = isLearnableField(info);
             SESSION.reset();
             hideNow();
@@ -74,7 +76,11 @@ public final class LearnWordsRuntime {
 
     public static void onSelectionUpdated(Object receiver, int selectionStart, int selectionEnd) {
         try {
-            if (!fieldAllowed || !(receiver instanceof InputMethodService)) {
+            if (!(receiver instanceof InputMethodService)) {
+                return;
+            }
+            hideAfterOtpPaste((InputMethodService) receiver, selectionStart, selectionEnd);
+            if (!fieldAllowed) {
                 return;
             }
             if (selectionStart < 0 || selectionStart != selectionEnd) {
@@ -89,6 +95,43 @@ public final class LearnWordsRuntime {
         } catch (Throwable ignored) {
             // Never break typing.
         }
+    }
+
+    /**
+     * Tapping the OTP suggestion pastes the whole code at once: the cursor jumps by the code's
+     * length in one selection update, and the field then holds only the code's digits. Typing
+     * digit by digit moves the cursor one step at a time, so it never triggers this. When it
+     * happens, the keyboard goes down by itself, the code already in the field.
+     */
+    private static void hideAfterOtpPaste(InputMethodService ime, int start, int end) {
+        int previous = lastSelectionStart;
+        lastSelectionStart = start;
+        if (previous < 0 || start != end || start - previous < 4) {
+            return;
+        }
+        InputConnection connection = ime.getCurrentInputConnection();
+        if (connection == null) {
+            return;
+        }
+        CharSequence before = connection.getTextBeforeCursor(12, 0);
+        CharSequence after = connection.getTextAfterCursor(12, 0);
+        String field = (before == null ? "" : before.toString())
+                + (after == null ? "" : after.toString());
+        if (field.length() < 4 || field.length() > 8) {
+            return;
+        }
+        for (int i = 0; i < field.length(); i++) {
+            if (!Character.isDigit(field.charAt(i))) {
+                return;
+            }
+        }
+        MAIN.postDelayed(() -> {
+            try {
+                ime.requestHideSelf(0);
+            } catch (Throwable ignored) {
+                // The keyboard staying up is the worst case.
+            }
+        }, 120);
     }
 
     public static void onInputWindowHidden() {
