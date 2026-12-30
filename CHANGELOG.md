@@ -1,3 +1,9 @@
+## [1.15.0-dev.5](https://github.com/richomeless/Gboard-learn-patch/compare/v1.15.0-dev.4...v1.15.0-dev.5) (2026-12-30)
+
+### 🐛 Bug Fixes
+
+* hide the keyboard after an OTP code is pasted from the suggestion ([e798f3d](https://github.com/richomeless/Gboard-learn-patch/commit/e798f3d54c19930f90818562d915710a8819b5ed))
+
 ## [1.15.0-dev.4](https://github.com/richomeless/Gboard-learn-patch/compare/v1.15.0-dev.3...v1.15.0-dev.4) (2026-12-23)
 
 ### 🐛 Bug Fixes
