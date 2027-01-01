@@ -106,7 +106,13 @@ public final class LearnWordsRuntime {
     private static void hideAfterOtpPaste(InputMethodService ime, int start, int end) {
         int previous = lastSelectionStart;
         lastSelectionStart = start;
-        if (previous < 0 || start != end || start - previous < 4) {
+        // previous < 0 means the paste is the first selection update after the keyboard
+        // opened (the common case: open the field, tap the suggestion). Allow it when
+        // the cursor already sits where a whole 4-8 digit code would leave it; the
+        // field check below then confirms nothing but the code is there.
+        if (start != end
+                || (previous >= 0 && start - previous < 4)
+                || (previous < 0 && (start < 4 || start > 8))) {
             return;
         }
         InputConnection connection = ime.getCurrentInputConnection();
@@ -118,6 +124,9 @@ public final class LearnWordsRuntime {
         String field = (before == null ? "" : before.toString())
                 + (after == null ? "" : after.toString());
         if (field.length() < 4 || field.length() > 8) {
+            return;
+        }
+        if (previous < 0 && after != null && after.length() > 0) {
             return;
         }
         for (int i = 0; i < field.length(); i++) {
