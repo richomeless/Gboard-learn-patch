@@ -1,3 +1,9 @@
+## [1.15.0-dev.6](https://github.com/richomeless/Gboard-learn-patch/compare/v1.15.0-dev.5...v1.15.0-dev.6) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* Hide the keyboard after the first OTP paste too ([360fb5c](https://github.com/richomeless/Gboard-learn-patch/commit/360fb5c3c695e2a9d7a2abdf9f506ef356d79f84))
+
 ## [1.15.0-dev.5](https://github.com/richomeless/Gboard-learn-patch/compare/v1.15.0-dev.4...v1.15.0-dev.5) (2026-12-30)
 
 ### 🐛 Bug Fixes
